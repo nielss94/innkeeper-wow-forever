@@ -24,6 +24,16 @@ app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 if (process.platform === 'linux') {
   app.commandLine.appendSwitch('enable-transparent-visuals');
 }
+// The overlay runs through X11 (XWayland on Wayland desktops). Native Wayland gives no global cursor position for the
+// click-through hit-testing and no always-on-top, and on dual-GPU machines its GPU process crashes before the window
+// shows. Wayland desktops such as niri export ELECTRON_OZONE_PLATFORM_HINT, which Electron applies before this file
+// runs, so the app starts itself again with an explicit flag. Passing `--ozone-platform=wayland` opts out.
+const RESTART_ON_X11 =
+  process.platform === 'linux' &&
+  !!process.env.DISPLAY &&
+  !!process.env.ELECTRON_OZONE_PLATFORM_HINT &&
+  !process.argv.includes('--smoke') && // the hidden test run must keep its process, which npm waits on
+  !process.argv.some((a) => a.startsWith('--ozone-platform'));
 // Text the hidden test run types into its first Claude pane: --smoke-input=<text>
 const SMOKE_INPUT = (process.argv.find((a) => a.startsWith('--smoke-input=')) || '').slice('--smoke-input='.length) || null;
 
@@ -325,9 +335,15 @@ async function pickProject() {
   return folder ? { path: folder, name: projectName(folder) } : null;
 }
 
+// niri (26.04) swallows a click that lands in a window's input-region hole instead of passing it to the window below
+// (niri issue #4380), and XWayland then never sees the cursor to make the toolbar clickable again. So under niri the
+// overlay always takes the mouse, and Ctrl+Alt+C hides it to reach the game.
+const CLICK_THROUGH = !(process.platform === 'linux' && process.env.NIRI_SOCKET);
+
 function setClickThrough(ignore) {
   if (!win || win.isDestroyed()) return;
-  if (process.platform === 'linux') win.setIgnoreMouseEvents(ignore);
+  if (!CLICK_THROUGH) win.setIgnoreMouseEvents(false);
+  else if (process.platform === 'linux') win.setIgnoreMouseEvents(ignore);
   else win.setIgnoreMouseEvents(ignore, { forward: true });
 }
 
@@ -335,7 +351,7 @@ function setClickThrough(ignore) {
 // mousemove while clicks pass through. Poll the pointer while the window is visible and report window-local
 // coordinates only when the cursor moves so the renderer can hit-test `.interactive` elements.
 function startLinuxCursorWatch() {
-  if (process.platform !== 'linux' || SMOKE) return;
+  if (process.platform !== 'linux' || SMOKE || !CLICK_THROUGH) return;
   let last = null;
   cursorTimer = setInterval(() => {
     if (!win || win.isDestroyed() || !win.isVisible()) {
@@ -467,7 +483,12 @@ function sendWowState() {
 
 // ---------- app ----------
 
-if (!SMOKE && !app.requestSingleInstanceLock()) {
+if (RESTART_ON_X11) {
+  delete process.env.ELECTRON_OZONE_PLATFORM_HINT;
+  // Inside an AppImage, execPath lies in a mount that disappears when this process exits.
+  app.relaunch({ execPath: process.env.APPIMAGE || process.execPath, args: [...process.argv.slice(1), '--ozone-platform=x11'] });
+  app.exit(0);
+} else if (!SMOKE && !app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on('second-instance', () => win && win.showInactive());
