@@ -1,5 +1,5 @@
 // Transparent, always-on-top canvas of terminal panes (running `claude`) drawn over WoW.
-const { app, BrowserWindow, Menu, dialog, ipcMain, globalShortcut, screen, nativeImage } = require('electron');
+const { app, BrowserWindow, Menu, Tray, dialog, ipcMain, globalShortcut, screen, nativeImage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -406,6 +406,25 @@ function toggleOverlay() {
   else win.showInactive();
 }
 
+// A tray icon (the menu bar on macOS) shows, hides and quits the overlay, which has no other button to do so.
+let tray = null; // kept here so the icon is not garbage collected
+function createTray() {
+  const icon = path.join(__dirname, 'assets', 'icons', windowIconName());
+  // Windows picks the right size from the .ico; Linux panels and the macOS menu bar show the picture as given.
+  const size = { linux: 32, darwin: 18 }[process.platform];
+  tray = new Tray(size ? nativeImage.createFromPath(icon).resize({ width: size }) : icon);
+  tray.setToolTip('Innkeeper');
+  tray.setContextMenu(
+    Menu.buildFromTemplate([
+      { label: `Show or hide overlay (${config.hotkey.replace('Control', 'Ctrl')})`, click: toggleOverlay },
+      { type: 'separator' },
+      { label: 'Quit Innkeeper', click: () => app.quit() },
+    ])
+  );
+  // On macOS a click opens the menu, as it does for every menu bar icon.
+  if (process.platform !== 'darwin') tray.on('click', toggleOverlay);
+}
+
 async function runSmoke() {
   // Hidden run: start the panes, wait, dump what the terminals show, exit.
   // With input, Claude needs time to answer. --smoke-wait=<ms> sets a longer run, to see a later signal.
@@ -531,6 +550,7 @@ if (!SMOKE && !app.requestSingleInstanceLock()) {
     setInterval(readSignals, 400);
     if (!SMOKE) {
       globalShortcut.register(config.hotkey, toggleOverlay);
+      createTray();
       // While the overlay is hidden the hotkey does nothing: ghosting consoles nobody sees would only surprise.
       // register() returns false when another program already holds the key combination.
       ghostHotkeyTaken = !globalShortcut.register(config.ghostHotkey, () => {
