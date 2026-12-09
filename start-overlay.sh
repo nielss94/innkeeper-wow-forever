@@ -1,7 +1,41 @@
 #!/usr/bin/env sh
 # Starts the Innkeeper overlay for WoW on Linux and macOS. Ctrl+Alt+C shows/hides it.
+# On Linux, `./start-overlay.sh --install-menu-item` adds "Innkeeper (source)" to the application menu, and
+# `./start-overlay.sh --install-autostart` starts it hidden when you log in.
 set -eu
 DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+
+# write_entry <file> <extra Exec arguments>
+write_entry() {
+  mkdir -p "$(dirname -- "$1")"
+  cat > "$1" <<EOF
+[Desktop Entry]
+Type=Application
+Name=Innkeeper (source)
+Comment=Claude consoles and Discord sharing over World of Warcraft, run from $DIR
+Exec="$DIR/start-overlay.sh"$2
+Icon=$DIR/overlay/assets/icons/innkeeper.png
+Terminal=false
+Categories=Utility;
+StartupWMClass=wow-claude-overlay
+EOF
+  echo "Added $1"
+}
+
+case "${1:-}" in
+  --install-menu-item)
+    apps="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+    write_entry "$apps/innkeeper-source.desktop" ""
+    command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$apps" || true
+    exit 0
+    ;;
+  --install-autostart)
+    write_entry "${XDG_CONFIG_HOME:-$HOME/.config}/autostart/innkeeper-source.desktop" " --start-hidden"
+    exit 0
+    ;;
+esac
+
 unset ELECTRON_RUN_AS_NODE
 cd "$DIR/overlay"
+[ -x node_modules/.bin/electron ] || npm ci
 exec ./node_modules/.bin/electron . "$@"
