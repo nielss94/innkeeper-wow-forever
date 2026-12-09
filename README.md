@@ -35,6 +35,8 @@ npm install
 npm start
 ```
 
+   On Linux, `./start-overlay.sh --install-menu-item` adds "Innkeeper (source)" to the application menu, and
+   `./start-overlay.sh --install-autostart` starts it hidden at login.
 3. Run the unit tests with `npm test`, and a hidden test run that writes `overlay/smoke-out/` with `npm run smoke`.
 
 Values that have no setting in the app yet, such as a fallback game folder, go in `overlay/config.json`, which git
