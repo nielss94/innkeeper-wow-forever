@@ -8,7 +8,8 @@ game writes: SavedVariables, and the screenshots of its own addon.
 
 # Features
 
-- Project tabs with Claude Code consoles and shells, drawn over the game, shown or hidden with `Ctrl+Alt+C`.
+- Project tabs with Claude Code consoles and shells, drawn over the game, shown or hidden with `Ctrl+Alt+C` or the
+  tray icon.
 - A sound and a glow when a Claude console finishes or needs an answer.
 - Ghost mode: dimmed consoles that let clicks through to the game, toggled with `Ctrl+Alt+G`.
 - Discord sharing: the Innkeeper addon screenshots level-ups, deaths and loot, and the app posts them to a webhook.
