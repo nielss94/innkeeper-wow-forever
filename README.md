@@ -18,7 +18,7 @@ game writes: SavedVariables, and the screenshots of its own addon.
 
 ## Install as a player
 
-Download the installer for Windows, macOS or Linux from the
+Download the installer for Windows or Linux from the
 [GitHub releases](https://github.com/nielss94/innkeeper-wow-forever/releases) and follow [doc/install.md](doc/install.md).
 
 ## Run from source

@@ -27,8 +27,8 @@ sources:
 3. Unit tests: `cd overlay && npm test` (Node's built-in test runner, no Electron needed).
 4. UI changes: `npm run smoke` starts a hidden Electron run and writes screenshots to `overlay/smoke-out/`. It needs a
    display; inspect the PNGs before claiming a UI change works.
-5. CI also packages and builds installers for windows-x64, linux-x64, macos-arm64 and macos-x64 on every push to `main`
-   and every pull request.
+5. CI also packages and builds installers for windows-x64 and linux-x64 on every push to `main` and every pull request.
+   CI has no macOS runners, so check macOS changes locally.
 
 # Gaps
 

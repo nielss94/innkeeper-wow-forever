@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest]
     steps:
       - uses: actions/checkout@v5
 
@@ -52,15 +52,6 @@ jobs:
             os: ubuntu-latest
             platform: linux
             arch: x64
-          - name: macos-arm64
-            os: macos-latest
-            platform: darwin
-            arch: arm64
-          - name: macos-x64
-            os: macos-latest
-            platform: darwin
-            arch: x64
-            npm_cpu: x64
     steps:
       - uses: actions/checkout@v5
 
@@ -72,7 +63,7 @@ jobs:
 
       - name: Install dependencies
         working-directory: overlay
-        run: ${{ matrix.npm_cpu && format('npm ci --cpu={0}', matrix.npm_cpu) || 'npm ci' }}
+        run: npm ci
 
       - name: Package app
         working-directory: overlay
@@ -88,7 +79,6 @@ jobs:
           name: innkeeper-${{ matrix.name }}
           path: |
             dist/installer/*.exe
-            dist/installer/*.dmg
             dist/installer/*.AppImage
             dist/installer/*.deb
           if-no-files-found: error

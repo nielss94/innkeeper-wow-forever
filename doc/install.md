@@ -3,10 +3,7 @@
 1. Download the installer for your OS below:
    - **Windows:** `Innkeeper-Setup-<version>.exe`. Windows SmartScreen warns because the installer is not signed:
      choose "More info", then "Run anyway". Installs for your user only and needs no admin rights.
-   - **macOS:** `Innkeeper-<version>-arm64.dmg` (Apple Silicon) or `Innkeeper-<version>-x64.dmg` (Intel). Open the
-     `.dmg` and drag Innkeeper to Applications. Because the app is not notarized, macOS Gatekeeper may block the first
-     launch: open System Settings -> Privacy & Security and click "Open Anyway" (or run
-     `xattr -dr com.apple.quarantine /Applications/Innkeeper.app`).
+   - **macOS:** releases have no macOS installer. Run Innkeeper from source instead, as the README describes.
    - **Linux:** `Innkeeper-<version>-x86_64.AppImage` (`chmod +x` and run directly) or
      `Innkeeper-<version>-amd64.deb` (`sudo apt install ./Innkeeper-<version>-amd64.deb`). Transparent click-through
      overlays and global hotkeys work best on X11 / XWayland.
