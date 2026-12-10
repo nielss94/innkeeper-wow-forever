@@ -98,6 +98,9 @@ input[type="range"] { accent-color: var(--gold-soft); }
   max-width: 60vw;
 }
 #toolbar:hover, body.no-projects #toolbar { opacity: 1; }
+/* --window: an ordinary app window, so it has its own background and nothing fades */
+body.window-mode { background: #0d0e12; }
+body.window-mode #toolbar { opacity: 1; }
 body.no-projects #actions, body.no-projects #chips { display: none; }
 
 #grip {

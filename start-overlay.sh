@@ -1,7 +1,9 @@
 #!/usr/bin/env sh
 # Starts the Innkeeper overlay for WoW on Linux and macOS. Ctrl+Alt+C shows/hides it.
 # On Linux, `./start-overlay.sh --install-menu-item` adds "Innkeeper (source)" to the application menu, and
-# `./start-overlay.sh --install-autostart` starts it hidden when you log in.
+# `./start-overlay.sh --install-autostart` starts it hidden when you log in. Add `--window` after either one, or run
+# `./start-overlay.sh --window`, to get an ordinary app window instead of the overlay, for Wayland desktops such as
+# Hyprland, where the overlay cannot catch clicks.
 set -eu
 DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 
@@ -25,12 +27,12 @@ EOF
 case "${1:-}" in
   --install-menu-item)
     apps="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
-    write_entry "$apps/innkeeper-source.desktop" ""
+    write_entry "$apps/innkeeper-source.desktop" "${2:+ $2}"
     command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$apps" || true
     exit 0
     ;;
   --install-autostart)
-    write_entry "${XDG_CONFIG_HOME:-$HOME/.config}/autostart/innkeeper-source.desktop" " --start-hidden"
+    write_entry "${XDG_CONFIG_HOME:-$HOME/.config}/autostart/innkeeper-source.desktop" " --start-hidden${2:+ $2}"
     exit 0
     ;;
 esac

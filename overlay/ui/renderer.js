@@ -557,6 +557,7 @@ function applyToolbar() {
   toolbar.style.top = toolbarPos.y + 'px';
 }
 new ResizeObserver(applyToolbar).observe(toolbar);
+window.addEventListener('resize', applyToolbar); // with --window, the window itself can shrink under the bar
 drag(document.getElementById('grip'), (dx, dy, s) => {
   if (s.tx === undefined) Object.assign(s, { tx: toolbarPos.x, ty: toolbarPos.y });
   toolbarPos.x = s.tx + dx;
@@ -940,6 +941,7 @@ window.__dump = () =>
   renderWowAge();
   platform = config.platform || 'win32';
   hotkey = config.hotkey;
+  document.body.classList.toggle('window-mode', !!config.windowMode);
   recent = state.recent;
   settings = state.settings;
   ghostHotkey = config.ghostHotkey;

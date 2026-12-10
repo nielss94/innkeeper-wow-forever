@@ -21,7 +21,10 @@ const {
 
 // The alert sound plays while the game has the keyboard, so it cannot wait for a click in the overlay.
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
-if (process.platform === 'linux') {
+// --window opens Innkeeper as an ordinary app window instead of the overlay, for desktops where a click-through
+// overlay cannot work, such as Wayland compositors, which do not tell Electron where the cursor is.
+const WINDOW = process.argv.includes('--window');
+if (process.platform === 'linux' && !WINDOW) {
   app.commandLine.appendSwitch('enable-transparent-visuals');
 }
 // Text the hidden test run types into its first Claude pane: --smoke-input=<text>
@@ -326,7 +329,7 @@ async function pickProject() {
 }
 
 function setClickThrough(ignore) {
-  if (!win || win.isDestroyed()) return;
+  if (WINDOW || !win || win.isDestroyed()) return;
   if (process.platform === 'linux') win.setIgnoreMouseEvents(ignore);
   else win.setIgnoreMouseEvents(ignore, { forward: true });
 }
@@ -362,18 +365,23 @@ function createWindow() {
   const displays = screen.getAllDisplays();
   const display = displays[config.display] || screen.getPrimaryDisplay();
   const b = display.workArea;
+  const look = WINDOW
+    ? { width: Math.min(1280, b.width), height: Math.min(800, b.height), backgroundColor: '#0d0e12' }
+    : {
+        x: b.x,
+        y: b.y,
+        width: b.width,
+        height: b.height,
+        frame: false,
+        transparent: true,
+        backgroundColor: '#00000000',
+        resizable: false,
+        movable: false,
+        hasShadow: false,
+        fullscreenable: false,
+      };
   win = new BrowserWindow({
-    x: b.x,
-    y: b.y,
-    width: b.width,
-    height: b.height,
-    frame: false,
-    transparent: true,
-    backgroundColor: '#00000000',
-    resizable: false,
-    movable: false,
-    hasShadow: false,
-    fullscreenable: false,
+    ...look,
     show: false,
     title: 'Innkeeper',
     icon: path.join(__dirname, 'assets', 'icons', windowIconName()),
@@ -383,27 +391,46 @@ function createWindow() {
       backgroundThrottling: false,
     },
   });
-  win.setAlwaysOnTop(true, 'screen-saver');
-  if (process.platform === 'darwin') {
+  if (WINDOW) win.setMenu(null);
+  else win.setAlwaysOnTop(true, 'screen-saver');
+  if (process.platform === 'darwin' && !WINDOW) {
     win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
   }
   setClickThrough(true);
+  // In a window the close button hides Innkeeper, so Discord sharing keeps running; the tray quits it.
+  win.on('close', (e) => {
+    if (WINDOW && !quitting) {
+      e.preventDefault();
+      win.hide();
+    }
+  });
   win.loadFile(path.join(__dirname, 'ui', 'index.html'), { query: SMOKE ? { smoke: '1' } : {} });
   win.once('ready-to-show', () => {
-    if (!SMOKE && !START_HIDDEN) win.showInactive();
+    if (!SMOKE && !START_HIDDEN) showWindow();
   });
   win.on('closed', () => {
     stopLinuxCursorWatch();
     win = null;
   });
-  startLinuxCursorWatch();
+  if (!WINDOW) startLinuxCursorWatch();
   if (SMOKE) runSmoke();
+}
+
+let quitting = false;
+
+// The overlay appears without taking the keyboard from the game; the window comes to the front like any app.
+function showWindow() {
+  if (!win) return;
+  if (WINDOW) {
+    win.show();
+    win.focus();
+  } else win.showInactive();
 }
 
 function toggleOverlay() {
   if (!win) return;
   if (win.isVisible()) win.hide();
-  else win.showInactive();
+  else showWindow();
 }
 
 // A tray icon (the menu bar on macOS) shows, hides and quits the overlay, which has no other button to do so.
@@ -489,7 +516,7 @@ function sendWowState() {
 if (!SMOKE && !app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on('second-instance', () => win && win.showInactive());
+  app.on('second-instance', showWindow);
 
   app.whenReady().then(() => {
     ipcMain.on('pty:create', (_e, id, pane, cols, rows) => createPty(id, pane, cols, rows));
@@ -520,6 +547,7 @@ if (!SMOKE && !app.requestSingleInstanceLock()) {
       hotkey: config.hotkey,
       ghostHotkey: config.ghostHotkey,
       ghostHotkeyTaken,
+      windowMode: WINDOW,
       smokeProject: SMOKE && SMOKE_PROJECT ? { path: SMOKE_PROJECT, name: projectName(SMOKE_PROJECT) } : null,
       smokeInput: SMOKE ? SMOKE_INPUT : null,
       smokeSettings: SMOKE && process.argv.includes('--smoke-settings'),
@@ -563,8 +591,9 @@ if (!SMOKE && !app.requestSingleInstanceLock()) {
     }
   });
 
-  app.on('activate', () => {
-    if (win) win.showInactive();
+  app.on('activate', showWindow);
+  app.on('before-quit', () => {
+    quitting = true;
   });
   app.on('window-all-closed', () => app.quit());
   app.on('will-quit', () => {
