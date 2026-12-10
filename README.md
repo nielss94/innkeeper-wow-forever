@@ -37,7 +37,9 @@ npm start
 ```
 
    On Linux, `./start-overlay.sh --install-menu-item` adds "Innkeeper (source)" to the application menu, and
-   `./start-overlay.sh --install-autostart` starts it hidden at login.
+   `./start-overlay.sh --install-autostart` starts it hidden at login. On Wayland desktops such as Hyprland, where
+   the overlay cannot catch clicks, add `--window` to either command, or to `./start-overlay.sh`, to get an ordinary
+   app window instead.
 3. Run the unit tests with `npm test`, and a hidden test run that writes `overlay/smoke-out/` with `npm run smoke`.
 
 Values that have no setting in the app yet, such as a fallback game folder, go in `overlay/config.json`, which git
