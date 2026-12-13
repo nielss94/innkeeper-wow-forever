@@ -24,7 +24,9 @@ once, so the addon encodes the event into its own screenshot.[^event-strip]
 
 # Steps
 
-1. **Addon** (`Innkeeper.lua`) catches a level-up, a death or a blue-or-better drop and does no filtering.[^addon]
+1. **Addon** (`Innkeeper.lua`) catches a level-up, a death or a blue-or-better item the player pressed Need on and
+   received (it keeps the item id from "You have selected Need for:" until "You receive loot:"), and does no
+   further filtering.[^addon]
 2. For one frame it draws a strip of coloured cells along the bottom edge (`drawStrip`) and saves a **PNG**. The
    player's own screenshots stay JPG, so a new PNG means "share this".
 3. **`discord-share.js`** polls `Screenshots/` every 2 s for new PNGs. A file Discord refuses 3 times is skipped.[^discord-share]
