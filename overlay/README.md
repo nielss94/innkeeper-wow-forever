@@ -11,7 +11,8 @@ terminal libraries and the build tools, which the addon and the workspace do not
 In:
 
 - The overlay window, project tabs, Claude and shell consoles, finish alerts and ghost mode.
-- The settings window and the saved state in `%APPDATA%\wow-claude-overlay`.
+- The settings window and the saved state in Electron's `userData` folder (`%APPDATA%\wow-claude-overlay` on Windows,
+  `~/Library/Application Support/wow-claude-overlay` on macOS, `~/.config/wow-claude-overlay` on Linux).
 - Reading the addon's screenshots and posting them to Discord.
 - Packaging, the installer and the GitHub release script.
 
@@ -39,6 +40,6 @@ npm test
 
 ## Build and release
 
-`npm run package` builds the app into `../dist/v<version>`, `npm run installer` makes
-`../dist/installer/Innkeeper-Setup-<version>.exe` from it, and `npm run release` does both and publishes a GitHub
-release. [doc/releasing.md](../doc/releasing.md) gives the steps.
+`npm run package` builds the app for the current OS into `../dist/v<version>`, `npm run installer` makes its
+installer(s) in `../dist/installer/` (`.exe` on Windows, `.dmg` on macOS, `.AppImage` and `.deb` on Linux), and
+`npm run release` builds and publishes for the current OS. [doc/releasing.md](../doc/releasing.md) gives the steps.

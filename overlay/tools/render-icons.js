@@ -1,11 +1,25 @@
-// Turns every .svg in assets/icons into a .png (256 px) and a Windows .ico (16 to 256 px), and draws
-// sheet.png with all of them at desktop, taskbar and title-bar size. Run: npx electron tools/render-icons.js
+// Turns every .svg in assets/icons into a .png (256 px), a Windows .ico (16 to 256 px), and a macOS .icns
+// (16 to 1024 px), and draws sheet.png with all of them at desktop, taskbar and title-bar size.
+// Run: npx electron tools/render-icons.js
 const { app, BrowserWindow } = require('electron');
 const fs = require('fs');
 const path = require('path');
 
 const dir = path.join(__dirname, '..', 'assets', 'icons');
 const SIZES = [16, 24, 32, 48, 64, 128, 256];
+const ICNS_TYPES = [
+  ['icp4', 16],
+  ['icp5', 32],
+  ['icp6', 64],
+  ['ic07', 128],
+  ['ic08', 256],
+  ['ic09', 512],
+  ['ic10', 1024],
+  ['ic11', 32],
+  ['ic12', 64],
+  ['ic13', 256],
+  ['ic14', 512],
+];
 
 // One hidden window draws every page in turn: a new window per page made the second load fail.
 let win = null;
@@ -41,16 +55,41 @@ function ico(pngs) {
   return Buffer.concat([header, ...pngs.map((p) => p.data)]);
 }
 
+// An .icns file is an 8-byte header followed by OSType chunks containing raw PNG data.
+function icns(pngBySize) {
+  const chunks = ICNS_TYPES.map(([type, size]) => {
+    const data = pngBySize.get(size);
+    const hdr = Buffer.alloc(8);
+    hdr.write(type, 0, 4, 'ascii');
+    hdr.writeUInt32BE(8 + data.length, 4);
+    return Buffer.concat([hdr, data]);
+  });
+  const body = Buffer.concat(chunks);
+  const header = Buffer.alloc(8);
+  header.write('icns', 0, 4, 'ascii');
+  header.writeUInt32BE(8 + body.length, 4);
+  return Buffer.concat([header, body]);
+}
+
 app.whenReady().then(async () => {
   const names = fs.readdirSync(dir).filter((f) => f.endsWith('.svg')).map((f) => f.slice(0, -4));
   for (const name of names) {
     const page = path.join(dir, `${name}.render.html`);
-    fs.writeFileSync(page, `<body style="margin:0;background:transparent"><img src="${name}.svg" width="256" height="256" style="display:block">`);
-    const full = (await capture(page, 256, 256)).resize({ width: 256, height: 256, quality: 'best' });
+    fs.writeFileSync(page, `<body style="margin:0;background:transparent"><img src="${name}.svg" width="1024" height="1024" style="display:block">`);
+    const hi = (await capture(page, 1024, 1024)).resize({ width: 1024, height: 1024, quality: 'best' });
     fs.unlinkSync(page);
+    const full = hi.resize({ width: 256, height: 256, quality: 'best' });
     fs.writeFileSync(path.join(dir, `${name}.png`), full.toPNG());
-    const pngs = SIZES.map((size) => ({ size, data: full.resize({ width: size, height: size, quality: 'best' }).toPNG() }));
+    const pngs = SIZES.map((size) => ({ size, data: hi.resize({ width: size, height: size, quality: 'best' }).toPNG() }));
     fs.writeFileSync(path.join(dir, `${name}.ico`), ico(pngs));
+    if (name === 'tankard') {
+      fs.writeFileSync(path.join(dir, 'innkeeper.png'), hi.resize({ width: 512, height: 512, quality: 'best' }).toPNG());
+      fs.writeFileSync(path.join(dir, 'innkeeper.ico'), ico(pngs));
+      const bySize = new Map(
+        [16, 32, 64, 128, 256, 512, 1024].map((size) => [size, hi.resize({ width: size, height: size, quality: 'best' }).toPNG()])
+      );
+      fs.writeFileSync(path.join(dir, 'innkeeper.icns'), icns(bySize));
+    }
   }
 
   const cell = (name) =>

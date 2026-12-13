@@ -1,9 +1,13 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { execFileSync } = require('node:child_process');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 const { hookSettings, parseSignal, nextAlert, inputOf, IDLE } = require('../finish-signals');
 
-test('the hook settings make Claude Code write one file when it stops and one when it asks for attention', () => {
-  const settings = hookSettings('C:\\Users\\N\\AppData\\Roaming\\app\\signals\\42', 'p3');
+test('the hook settings make Claude Code write one file when it stops and one when it asks for attention on Windows', () => {
+  const settings = hookSettings('C:\\Users\\N\\AppData\\Roaming\\app\\signals\\42', 'p3', 'win32');
   assert.deepEqual(Object.keys(settings.hooks), ['Stop', 'Notification']);
   const stop = settings.hooks.Stop[0].hooks[0];
   assert.equal(stop.type, 'command');
@@ -15,18 +19,44 @@ test('the hook settings make Claude Code write one file when it stops and one wh
 });
 
 test('no quote character PowerShell knows, straight or curly, can end the quoted path of the hook command', () => {
-  const straight = hookSettings("C:\\Users\\O'Brien\\signals", 'p1').hooks.Stop[0].hooks[0].command;
+  const straight = hookSettings("C:\\Users\\O'Brien\\signals", 'p1', 'win32').hooks.Stop[0].hooks[0].command;
   assert.match(straight, /'C:\/Users\/O''Brien\/signals\/p1\.done'/);
   for (const quote of ['\u2018', '\u2019', '\u201A', '\u201B']) {
-    const command = hookSettings(`C:\\Users\\O${quote}Brien\\signals`, 'p1').hooks.Stop[0].hooks[0].command;
+    const command = hookSettings(`C:\\Users\\O${quote}Brien\\signals`, 'p1', 'win32').hooks.Stop[0].hooks[0].command;
     assert.ok(command.includes(`O${quote}${quote}Brien`), `U+${quote.charCodeAt(0).toString(16)} is doubled`);
   }
 });
 
-test('a folder name with a character that bash or PowerShell would expand gives no hooks at all', () => {
-  assert.equal(hookSettings('C:\\Users\\a$b\\signals', 'p1'), null);
-  assert.equal(hookSettings('C:\\Users\\a`b\\signals', 'p1'), null);
-  assert.equal(hookSettings('C:\\Users\\a"b\\signals', 'p1'), null);
+test('a folder name with a character that bash or PowerShell would expand gives no hooks at all on Windows', () => {
+  assert.equal(hookSettings('C:\\Users\\a$b\\signals', 'p1', 'win32'), null);
+  assert.equal(hookSettings('C:\\Users\\a`b\\signals', 'p1', 'win32'), null);
+  assert.equal(hookSettings('C:\\Users\\a"b\\signals', 'p1', 'win32'), null);
+});
+
+test('on Linux and macOS, hook settings use atomic POSIX shell commands and quote special characters safely', () => {
+  const settings = hookSettings("/Users/O'Brien/App Support/signals/42", 'p3', 'darwin');
+  assert.deepEqual(Object.keys(settings.hooks), ['Stop', 'Notification']);
+  const stop = settings.hooks.Stop[0].hooks[0].command;
+  assert.equal(
+    stop,
+    `cat > '/Users/O'\\''Brien/App Support/signals/42/p3.done.tmp' && mv -f '/Users/O'\\''Brien/App Support/signals/42/p3.done.tmp' '/Users/O'\\''Brien/App Support/signals/42/p3.done'`
+  );
+  assert.equal(hookSettings('/tmp/bad\npath', 'p1', 'linux'), null);
+  assert.equal(hookSettings('/tmp/bad\0path', 'p1', 'darwin'), null);
+});
+
+test('the POSIX hook command writes stdin atomically even with spaces, quotes, and shell metacharacters in the path', { skip: process.platform === 'win32' }, () => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'innkeeper-sig-'));
+  const tricky = path.join(base, `O'Brien $HOME "quoted"`);
+  fs.mkdirSync(tricky, { recursive: true });
+  try {
+    const cmd = hookSettings(tricky, 'p7', process.platform).hooks.Stop[0].hooks[0].command;
+    execFileSync('/bin/sh', ['-c', cmd], { input: '{"hook_event_name":"Stop"}' });
+    assert.equal(fs.readFileSync(path.join(tricky, 'p7.done'), 'utf8'), '{"hook_event_name":"Stop"}');
+    assert.equal(fs.existsSync(path.join(tricky, 'p7.done.tmp')), false);
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true });
+  }
 });
 
 test('only a lone Enter in a running console counts as a prompt, and a lone Escape as an interrupt', () => {

@@ -11,8 +11,16 @@ function projectName(folder) {
   return trimmed.split(/[\\/]/).pop() || folder;
 }
 
-function folderKey(folder) {
-  return folder.replace(/[\\/]+$/, '').replace(/\//g, '\\').toLowerCase();
+function isWindowsPath(folder) {
+  return /^[a-zA-Z]:[\\/]|^\\\\/.test(folder) || folder.includes('\\');
+}
+
+function folderKey(folder, platform = process.platform) {
+  if (isWindowsPath(folder)) {
+    return folder.replace(/[\\/]+$/, '').replace(/\//g, '\\').toLowerCase();
+  }
+  const trimmed = folder.replace(/\/+$/, '') || '/';
+  return platform === 'linux' ? trimmed : trimmed.toLowerCase();
 }
 
 // The session id ends up on Claude Code's command line, so only a UUID on a Claude pane is accepted.
@@ -164,7 +172,8 @@ function normalise(raw) {
 
 // Where Claude Code keeps the session of a folder: <claude dir>/projects/<folder with every non-alphanumeric as "-">/<id>.jsonl
 function sessionFile(claudeDir, cwd, sessionId) {
-  return path.win32.join(claudeDir, 'projects', cwd.replace(/[^a-zA-Z0-9]/g, '-'), `${sessionId}.jsonl`);
+  const p = isWindowsPath(claudeDir) ? path.win32 : path.posix;
+  return p.join(claudeDir, 'projects', cwd.replace(/[^a-zA-Z0-9]/g, '-'), `${sessionId}.jsonl`);
 }
 
 // A new pane tells Claude Code which session id to use; a pane whose session was saved resumes it.
@@ -180,4 +189,4 @@ function resolveClaudeArgs(claudeDir, cwd, pane, exists) {
   return claudeArgs(sessionId, !!sessionId && exists(sessionFile(claudeDir, cwd, sessionId)));
 }
 
-module.exports = { normalise, resolveModules, savedOr, claudeArgs, resolveClaudeArgs, sessionFile, projectName };
+module.exports = { normalise, resolveModules, savedOr, claudeArgs, resolveClaudeArgs, sessionFile, projectName, folderKey };

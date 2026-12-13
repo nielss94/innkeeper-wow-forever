@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld('overlay', {
   onExit: (fn) => ipcRenderer.on('pty:exit', (_e, id, code) => fn(id, code)),
   onSignal: (fn) => ipcRenderer.on('pane:signal', (_e, id, event) => fn(id, event)),
   onGhostToggle: (fn) => ipcRenderer.on('overlay:ghost-toggle', () => fn()),
+  onCursor: (fn) => ipcRenderer.on('overlay:cursor', (_e, x, y) => fn(x, y)),
   moduleStatus: (gameDir, webhook) => ipcRenderer.invoke('modules:status', gameDir, webhook),
   isWebhookUrl: (url) => ipcRenderer.invoke('discord:valid', url),
   installAddon: (gameDir) => ipcRenderer.invoke('addon:install', gameDir),

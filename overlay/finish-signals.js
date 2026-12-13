@@ -8,23 +8,36 @@
 var finishSignals = (() => {
 const EVENTS = { Stop: 'done', Notification: 'attention' };
 
-// powershell.exe with a double-quoted -Command is one of the few command lines that reads the same in
-// Git Bash, cmd and PowerShell, whichever of them Claude Code runs its hooks in.
-// The command copies what Claude Code sends the hook on its standard input, a JSON text, into the signal file.
-// It holds no "$", so bash leaves it alone. PowerShell reads four characters as a single quote, the straight one
-// and three curly ones; each is doubled, which is how a quote is written inside a single-quoted PowerShell text.
-function signalCommand(signalDir, paneId, event) {
-  const file = `${signalDir.replace(/\\/g, '/')}/${paneId}.${event}`.replace(/['‘’‚‛]/g, '$&$&');
-  return `powershell.exe -NoProfile -NonInteractive -Command "[Console]::In.ReadToEnd() | Set-Content -LiteralPath '${file}'"`;
+function defaultPlatform() {
+  return typeof process !== 'undefined' && process.platform ? process.platform : 'win32';
 }
 
-// Returns null when the folder name holds a character that bash or PowerShell expands inside double quotes:
+function posixQuote(value) {
+  return `'${value.replace(/'/g, "'\\''")}'`;
+}
+
+// On Windows, powershell.exe with a double-quoted -Command is one of the few command lines that reads the same in
+// Git Bash, cmd and PowerShell, whichever of them Claude Code runs its hooks in.
+// On macOS and Linux, Claude Code runs hooks in a POSIX shell; writing to a .tmp file and moving it into place
+// ensures the overlay never reads a half-written signal file (rename succeeds on open files on POSIX).
+function signalCommand(signalDir, paneId, event, platform) {
+  if (platform === 'win32') {
+    const file = `${signalDir.replace(/\\/g, '/')}/${paneId}.${event}`.replace(/['‘’‚‛]/g, '$&$&');
+    return `powershell.exe -NoProfile -NonInteractive -Command "[Console]::In.ReadToEnd() | Set-Content -LiteralPath '${file}'"`;
+  }
+  const dir = signalDir.replace(/\/+$/, '');
+  const target = `${dir}/${paneId}.${event}`;
+  const tmp = `${target}.tmp`;
+  return `cat > ${posixQuote(tmp)} && mv -f ${posixQuote(tmp)} ${posixQuote(target)}`;
+}
+
+// Returns null when the folder name holds a character that cannot be safely quoted for that platform's shell:
 // such a console runs without hooks, so without a finish alert.
-function hookSettings(signalDir, paneId) {
-  if (/[$`"]/.test(signalDir)) return null;
+function hookSettings(signalDir, paneId, platform = defaultPlatform()) {
+  if (platform === 'win32' ? /[$`"]/.test(signalDir) : /[\0\r\n]/.test(signalDir)) return null;
   const hooks = {};
   for (const [hookName, event] of Object.entries(EVENTS)) {
-    hooks[hookName] = [{ hooks: [{ type: 'command', command: signalCommand(signalDir, paneId, event) }] }];
+    hooks[hookName] = [{ hooks: [{ type: 'command', command: signalCommand(signalDir, paneId, event, platform) }] }];
   }
   return { hooks };
 }

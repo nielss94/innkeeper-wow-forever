@@ -16,3 +16,6 @@ workspace/.need-sync
 .agent-grid/
 
 *.log
+
+# Amp orb runtime portal metadata
+.amp/portals/*

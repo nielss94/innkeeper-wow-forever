@@ -6,7 +6,7 @@ html, body {
   height: 100%;
   overflow: hidden;
   background: transparent;
-  font-family: "Segoe UI", sans-serif;
+  font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, "Noto Sans", "Ubuntu", sans-serif;
   font-size: 12px;
   color: var(--text);
   user-select: none;
@@ -98,6 +98,9 @@ input[type="range"] { accent-color: var(--gold-soft); }
   max-width: 60vw;
 }
 #toolbar:hover, body.no-projects #toolbar { opacity: 1; }
+/* --window: an ordinary app window, so it has its own background and nothing fades */
+body.window-mode { background: #0d0e12; }
+body.window-mode #toolbar { opacity: 1; }
 body.no-projects #actions, body.no-projects #chips { display: none; }
 
 #grip {
@@ -133,7 +136,7 @@ body.no-projects #actions, body.no-projects #chips { display: none; }
 .tab:hover { color: var(--text); border-color: transparent; border-bottom-color: var(--line); }
 .tab.active, .tab.active:hover { color: var(--gold); border-bottom-color: var(--gold); }
 .tab .count {
-  font-family: "Segoe UI", sans-serif;
+  font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, "Noto Sans", "Ubuntu", sans-serif;
   font-size: 10px;
   color: var(--muted);
   background: var(--raised);

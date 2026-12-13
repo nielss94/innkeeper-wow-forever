@@ -2,15 +2,17 @@
   "name": "wow-claude-overlay",
   "version": "0.5.3",
   "description": "Transparent always-on-top canvas of Claude consoles to use over World of Warcraft",
+  "author": "Innkeeper Contributors <innkeeper@users.noreply.github.com>",
+  "homepage": "https://github.com/nielss94/innkeeper-wow-forever",
   "main": "main.js",
   "private": true,
   "scripts": {
     "start": "electron .",
     "start:hidden": "electron . --start-hidden",
     "smoke": "electron . --smoke",
-    "package": "electron-packager . Innkeeper --platform=win32 --arch=x64 --out=../dist/v%npm_package_version% --overwrite --no-asar --icon=assets/icons/innkeeper.ico --extra-resource=../addon/Innkeeper --ignore=^/smoke-out --ignore=^/test --ignore=^/tools --ignore=^/config\\.json --ignore=^/\\.agent-grid",
-    "test": "node --test test/saved-state.test.js test/finish-signals.test.js test/discord-share.test.js test/event-strip.test.js test/release.test.js",
-    "installer": "electron-builder --win nsis --prepackaged ../dist/v%npm_package_version%/Innkeeper-win32-x64",
+    "package": "node tools/build.js package",
+    "test": "node --test test/saved-state.test.js test/finish-signals.test.js test/discord-share.test.js test/event-strip.test.js test/release.test.js test/platform.test.js test/build.test.js",
+    "installer": "node tools/build.js installer",
     "release": "node tools/release.js"
   },
   "dependencies": {
@@ -45,6 +47,24 @@
       "installerIcon": "assets/icons/innkeeper.ico",
       "uninstallerIcon": "assets/icons/innkeeper.ico",
       "deleteAppDataOnUninstall": false
+    },
+    "mac": {
+      "target": ["dmg"],
+      "category": "public.app-category.utilities",
+      "icon": "assets/icons/innkeeper.icns",
+      "identity": null,
+      "artifactName": "Innkeeper-${version}-${arch}.${ext}"
+    },
+    "dmg": {
+      "title": "Innkeeper ${version}"
+    },
+    "linux": {
+      "target": ["AppImage", "deb"],
+      "category": "Utility",
+      "executableName": "Innkeeper",
+      "icon": "assets/icons/innkeeper.png",
+      "maintainer": "Innkeeper Contributors <innkeeper@users.noreply.github.com>",
+      "artifactName": "Innkeeper-${version}-${arch}.${ext}"
     }
   }
 }

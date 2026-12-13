@@ -54,6 +54,15 @@ function playAlert(kind) {
   });
 }
 let hotkey = '';
+let platform = 'win32';
+
+function folderKey(folder) {
+  if (/^[a-zA-Z]:[\\/]|^\\\\/.test(folder) || folder.includes('\\')) {
+    return folder.replace(/[\\/]+$/, '').replace(/\//g, '\\').toLowerCase();
+  }
+  const trimmed = folder.replace(/\/+$/, '') || '/';
+  return platform === 'linux' ? trimmed : trimmed.toLowerCase();
+}
 
 const tabsEl = document.getElementById('tabs');
 
@@ -74,17 +83,22 @@ function setInteractive(on) {
   interactive = on;
   api.setInteractive(on);
 }
-document.addEventListener('mousemove', (e) => {
-  setInteractive(dragging || !!(e.target.closest && e.target.closest('.interactive')));
+function updatePointerTarget(target) {
+  setInteractive(dragging || !!(target && target.closest && target.closest('.interactive')));
   // A click outside the overlay goes to the game and is never seen here, so an open menu closes
   // by itself shortly after the mouse leaves it and the bar.
   if (menu.hidden) return;
-  if (e.target.closest && e.target.closest('#menu, #toolbar')) {
+  if (target && target.closest && target.closest('#menu, #toolbar')) {
     clearTimeout(menuTimer);
     menuTimer = null;
   } else if (!menuTimer) {
     menuTimer = setTimeout(closeMenu, 700);
   }
+}
+document.addEventListener('mousemove', (e) => updatePointerTarget(e.target));
+api.onCursor((x, y) => {
+  const inside = x >= 0 && y >= 0 && x < window.innerWidth && y < window.innerHeight;
+  updatePointerTarget(inside ? document.elementFromPoint(x, y) : null);
 });
 document.addEventListener('mouseleave', () => {
   if (dragging) return;
@@ -216,7 +230,7 @@ function createPane(project, opts) {
   const title = el.querySelector('.title');
 
   const term = new Terminal({
-    fontFamily: '"Cascadia Mono", Consolas, monospace',
+    fontFamily: '"Cascadia Mono", Consolas, "SF Mono", Menlo, "DejaVu Sans Mono", "Liberation Mono", monospace',
     fontSize: 13,
     cursorBlink: true,
     scrollback: 5000,
@@ -284,14 +298,19 @@ function createPane(project, opts) {
   });
   term.attachCustomKeyEventHandler((e) => {
     if (e.type !== 'keydown') return true;
-    if (e.ctrlKey && !e.altKey && e.key.toLowerCase() === 'v') {
+    const key = e.key.toLowerCase();
+    const isMac = platform === 'darwin';
+    const paste = isMac ? e.metaKey && !e.ctrlKey && !e.altKey && key === 'v' : e.ctrlKey && !e.altKey && !e.metaKey && key === 'v';
+    const copy = isMac ? e.metaKey && !e.ctrlKey && !e.altKey && key === 'c' : e.ctrlKey && !e.altKey && !e.metaKey && key === 'c';
+    if (paste) {
       navigator.clipboard.readText().then((text) => text && term.paste(text));
       e.preventDefault();
       return false;
     }
-    if (e.ctrlKey && e.key.toLowerCase() === 'c' && term.hasSelection()) {
+    if (copy && term.hasSelection()) {
       navigator.clipboard.writeText(term.getSelection());
       term.clearSelection();
+      e.preventDefault();
       return false;
     }
     if (e.shiftKey && e.key === 'Enter') {
@@ -504,7 +523,7 @@ function closeProject(id) {
   project.el.remove();
   project.tab.remove();
   projects.delete(id);
-  recent = [{ path: project.path, name: project.name }, ...recent.filter((r) => r.path.toLowerCase() !== project.path.toLowerCase())].slice(0, 8);
+  recent = [{ path: project.path, name: project.name }, ...recent.filter((r) => folderKey(r.path) !== folderKey(project.path))].slice(0, 8);
   setInteractive(false);
   activate(activeId === id ? [...projects.keys()][0] : activeId);
 }
@@ -513,9 +532,9 @@ function closeProject(id) {
 async function openProject(folder) {
   const picked = folder || (await api.pickProject());
   if (!picked) return;
-  const key = picked.path.toLowerCase();
-  recent = recent.filter((r) => r.path.toLowerCase() !== key);
-  const existing = [...projects.values()].find((p) => p.path.toLowerCase() === key);
+  const key = folderKey(picked.path);
+  recent = recent.filter((r) => folderKey(r.path) !== key);
+  const existing = [...projects.values()].find((p) => folderKey(p.path) === key);
   const project = existing || addProject({ id: crypto.randomUUID(), path: picked.path, name: picked.name });
   activate(project.id);
   if (!existing) createPane(project, { kind: 'claude' }).term.focus();
@@ -538,6 +557,7 @@ function applyToolbar() {
   toolbar.style.top = toolbarPos.y + 'px';
 }
 new ResizeObserver(applyToolbar).observe(toolbar);
+window.addEventListener('resize', applyToolbar); // with --window, the window itself can shrink under the bar
 drag(document.getElementById('grip'), (dx, dy, s) => {
   if (s.tx === undefined) Object.assign(s, { tx: toolbarPos.x, ty: toolbarPos.y });
   toolbarPos.x = s.tx + dx;
@@ -919,7 +939,9 @@ window.__dump = () =>
   wowBridgeOn = !!wowState?.enabled;
   wowSavedAt = wowState?.savedAt ?? null;
   renderWowAge();
+  platform = config.platform || 'win32';
   hotkey = config.hotkey;
+  document.body.classList.toggle('window-mode', !!config.windowMode);
   recent = state.recent;
   settings = state.settings;
   ghostHotkey = config.ghostHotkey;

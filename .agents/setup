@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+export PATH="$HOME/.local/share/mise/shims:$HOME/.local/bin:$PATH"
+
+step() {
+  local name="$1"
+  shift
+  local start=$SECONDS
+  echo "==> ${name}"
+  "$@"
+  echo "<== ${name} ($((SECONDS - start))s)"
+}
+
+install_mise() {
+  if ! command -v mise >/dev/null 2>&1; then
+    curl -fsSL --compressed https://mise.run | sh
+  fi
+
+  local profile
+  for profile in "$HOME/.bash_profile" "$HOME/.profile" "$HOME/.bashrc"; do
+    touch "$profile"
+    if ! grep -Fq '.local/share/mise/shims' "$profile"; then
+      printf '\nexport PATH="$HOME/.local/share/mise/shims:$HOME/.local/bin:$PATH"\n' >> "$profile"
+    fi
+  done
+}
+
+install_tools() {
+  cd "$REPO_ROOT"
+  mise trust --yes "$REPO_ROOT/mise.toml"
+  mise install --yes
+  mise reshim
+}
+
+install_overlay_deps() {
+  local overlay_dir="$REPO_ROOT/overlay"
+  local stamp_file="$overlay_dir/node_modules/.agents-setup.stamp"
+  local node_ver lock_hash expected
+
+  node_ver="$(mise exec -- node -v)"
+  lock_hash="$(sha256sum "$overlay_dir/package-lock.json" | awk '{print $1}')"
+  expected="${node_ver}:${lock_hash}"
+
+  if [[ -f "$stamp_file" && "$(cat "$stamp_file")" == "$expected" ]]; then
+    echo "overlay dependencies already match ${node_ver} and package-lock.json; skipping npm ci"
+    return
+  fi
+
+  (cd "$overlay_dir" && mise exec -- npm ci)
+  printf '%s\n' "$expected" > "$stamp_file"
+}
+
+step "Ensure mise is installed" install_mise
+step "Install toolchain from mise.toml" install_tools
+step "Install overlay npm dependencies" install_overlay_deps

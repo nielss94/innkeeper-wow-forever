@@ -1,4 +1,4 @@
-// Builds the app, makes the installer and publishes it as a GitHub release: `npm run release [-- --dry-run]`.
+// Builds the app for the current OS, makes its installer(s) and publishes a GitHub release: `npm run release [-- --dry-run]`.
 // The release text is doc/releases/v<version>.md followed by doc/install.md; doc/releasing.md gives the steps.
 // It refuses to start unless the tree is clean, the commit is pushed and the release does not exist yet, so a
 // release always points at a commit anyone can check out.
@@ -6,6 +6,7 @@ const { execFileSync, execSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { expectedInstallers } = require('./build');
 
 const overlayDir = path.join(__dirname, '..');
 const repoDir = path.join(overlayDir, '..');
@@ -15,8 +16,7 @@ const version = require(path.join(overlayDir, 'package.json')).version;
 const tag = `v${version}`;
 const notesFile = path.join(repoDir, 'doc', 'releases', `${tag}.md`);
 const installGuide = path.join(repoDir, 'doc', 'install.md');
-const buildDir = path.join(repoDir, 'dist', tag, 'Innkeeper-win32-x64');
-const installer = path.join(repoDir, 'dist', 'installer', `Innkeeper-Setup-${version}.exe`);
+const installers = expectedInstallers(version, process.platform, process.arch);
 
 function run(file, args, options = {}) {
   // With stdio 'inherit' the output goes to the terminal and execFileSync returns null.
@@ -28,11 +28,17 @@ function fail(message) {
   process.exit(1);
 }
 
+function ghInstallHint(platform = process.platform) {
+  if (platform === 'win32') return 'winget install --id GitHub.cli -e';
+  if (platform === 'darwin') return 'brew install gh';
+  return 'https://cli.github.com/';
+}
+
 function gh(args, options) {
   try {
     return run('gh', args, options);
   } catch (err) {
-    if (err.code === 'ENOENT') fail('the GitHub CLI is missing: winget install --id GitHub.cli -e');
+    if (err.code === 'ENOENT') fail(`the GitHub CLI is missing: ${ghInstallHint()}`);
     throw err;
   }
 }
@@ -66,25 +72,26 @@ function checkReady() {
 
 function build() {
   execSync('npm run package', { cwd: overlayDir, stdio: 'inherit' });
-  // A hidden test run on the build writes a screenshot of the settings window here; it must not ship.
-  fs.rmSync(path.join(buildDir, 'resources', 'app', 'smoke-out'), { recursive: true, force: true });
   execSync('npm run installer', { cwd: overlayDir, stdio: 'inherit' });
-  if (!fs.existsSync(installer)) fail(`the installer was not made: ${installer}`);
+  for (const installer of installers) {
+    if (!fs.existsSync(installer)) fail(`the installer was not made: ${installer}`);
+  }
 }
 
 function publish(commit) {
   const text = `${fs.readFileSync(notesFile, 'utf8').trim()}\n\n${fs.readFileSync(installGuide, 'utf8').trim()}\n`;
   const textFile = path.join(os.tmpdir(), `innkeeper-release-${tag}.md`);
   fs.writeFileSync(textFile, text);
-  gh(['release', 'create', tag, installer, '--target', commit, '--title', `Innkeeper ${version}`, '--notes-file', textFile],
+  gh(['release', 'create', tag, ...installers, '--target', commit, '--title', `Innkeeper ${version}`, '--notes-file', textFile],
     { stdio: 'inherit' });
   fs.rmSync(textFile, { force: true });
 }
 
 function main() {
   const commit = checkReady();
+  const names = installers.map((file) => path.basename(file)).join(', ');
   if (DRY_RUN) {
-    console.log(`release: ready to build ${tag} from ${commit.slice(0, 7)} and publish ${path.basename(installer)}`);
+    console.log(`release: ready to build ${tag} from ${commit.slice(0, 7)} and publish ${names}`);
     return;
   }
   build();

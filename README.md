@@ -8,7 +8,8 @@ game writes: SavedVariables, and the screenshots of its own addon.
 
 # Features
 
-- Project tabs with Claude Code consoles and shells, drawn over the game, shown or hidden with `Ctrl+Alt+C`.
+- Project tabs with Claude Code consoles and shells, drawn over the game, shown or hidden with `Ctrl+Alt+C` or the
+  tray icon.
 - A sound and a glow when a Claude console finishes or needs an answer.
 - Ghost mode: dimmed consoles that let clicks through to the game, toggled with `Ctrl+Alt+G`.
 - Discord sharing: the Innkeeper addon screenshots level-ups, deaths and loot, and the app posts them to a webhook.
@@ -18,7 +19,7 @@ game writes: SavedVariables, and the screenshots of its own addon.
 
 ## Install as a player
 
-Download `Innkeeper-Setup-<version>.exe` from the
+Download the installer for Windows or Linux from the
 [GitHub releases](https://github.com/nielss94/innkeeper-wow-forever/releases) and follow [doc/install.md](doc/install.md).
 
 ## Run from source
@@ -26,7 +27,8 @@ Download `Innkeeper-Setup-<version>.exe` from the
 **Steps:**
 
 1. Install Node.js 20 or newer, and Claude Code for the AI module.
-2. Install the dependencies and start the overlay:
+2. Install the dependencies and start the overlay (on Windows you can also run `start-overlay.cmd`, and on Linux/macOS
+   `./start-overlay.sh`):
 
 ```bash
 cd overlay
@@ -34,15 +36,20 @@ npm install
 npm start
 ```
 
+   On Linux, `./start-overlay.sh --install-menu-item` adds "Innkeeper (source)" to the application menu, and
+   `./start-overlay.sh --install-autostart` starts it hidden at login. On Wayland desktops such as Hyprland, where
+   the overlay cannot catch clicks, add `--window` to either command, or to `./start-overlay.sh`, to get an ordinary
+   app window instead.
 3. Run the unit tests with `npm test`, and a hidden test run that writes `overlay/smoke-out/` with `npm run smoke`.
 
 Values that have no setting in the app yet, such as a fallback game folder, go in `overlay/config.json`, which git
 ignores. `overlay/main.js` lists the keys.
 
-## Make a release
+## Build and release
 
-Follow [doc/releasing.md](doc/releasing.md): one command builds the app, makes the installer and publishes it as a
-GitHub release with its notes.
+- `cd overlay && npm run package && npm run installer` builds the app and installer(s) for the current OS (`.exe` on
+  Windows, `.dmg` on macOS, `.AppImage` and `.deb` on Linux).
+- Follow [doc/releasing.md](doc/releasing.md) to publish a release.
 
 # Details
 

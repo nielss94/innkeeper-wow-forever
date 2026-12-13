@@ -1,0 +1,84 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: overlay/package-lock.json
+
+      - name: Install dependencies
+        working-directory: overlay
+        run: npm ci
+
+      - name: Syntax check
+        working-directory: overlay
+        run: |
+          node -e "const { execFileSync } = require('child_process'); for (const f of ['main.js','platform.js','saved-state.js','finish-signals.js','discord-share.js','event-strip.js','addon-bridge.js','preload.js','ui/renderer.js','tools/build.js','tools/release.js']) execFileSync(process.execPath, ['--check', f], { stdio: 'inherit' });"
+
+      - name: Run unit tests
+        working-directory: overlay
+        run: npm test
+
+  build:
+    name: Build (${{ matrix.name }})
+    needs: test
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: windows-x64
+            os: windows-latest
+            platform: win32
+            arch: x64
+          - name: linux-x64
+            os: ubuntu-latest
+            platform: linux
+            arch: x64
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: overlay/package-lock.json
+
+      - name: Install dependencies
+        working-directory: overlay
+        run: npm ci
+
+      - name: Package app
+        working-directory: overlay
+        run: node tools/build.js package --platform=${{ matrix.platform }} --arch=${{ matrix.arch }}
+
+      - name: Build installer
+        working-directory: overlay
+        run: node tools/build.js installer --platform=${{ matrix.platform }} --arch=${{ matrix.arch }}
+
+      - name: Upload installer artifacts
+        uses: actions/upload-artifact@v6
+        with:
+          name: innkeeper-${{ matrix.name }}
+          path: |
+            dist/installer/*.exe
+            dist/installer/*.AppImage
+            dist/installer/*.deb
+          if-no-files-found: error

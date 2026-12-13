@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { normalise, resolveModules, savedOr, claudeArgs, resolveClaudeArgs, sessionFile, projectName } = require('../saved-state');
+const { normalise, resolveModules, savedOr, claudeArgs, resolveClaudeArgs, sessionFile, projectName, folderKey } = require('../saved-state');
 
 const SESSION = 'f4e83ea5-7fe5-449d-b1c8-994abb458339';
 
@@ -175,11 +175,27 @@ test('a pane resumes only when its session file exists, and a session id that is
   assert.deepEqual(resolveClaudeArgs(dir, cwd, { kind: 'shell', sessionId: SESSION }, () => true), []);
 });
 
-test('the session file is where Claude Code keeps the sessions of a folder', () => {
+test('the session file is where Claude Code keeps the sessions of a folder on Windows, macOS and Linux', () => {
   assert.equal(
     sessionFile('C:\\Users\\N\\.claude', 'C:\\dev\\wowai\\workspace', SESSION),
     `C:\\Users\\N\\.claude\\projects\\C--dev-wowai-workspace\\${SESSION}.jsonl`
   );
+  assert.equal(
+    sessionFile('/Users/bart/.claude', '/Users/bart/dev/wowai', SESSION),
+    `/Users/bart/.claude/projects/-Users-bart-dev-wowai/${SESSION}.jsonl`
+  );
+  assert.equal(
+    sessionFile('/home/bart/.claude', '/home/bart/dev/wowai', SESSION),
+    `/home/bart/.claude/projects/-home-bart-dev-wowai/${SESSION}.jsonl`
+  );
+});
+
+test('folderKey preserves case on Linux while treating Windows and macOS paths case-insensitively', () => {
+  assert.equal(folderKey('C:\\dev\\Wow\\', 'linux'), folderKey('c:/DEV/wow', 'linux'));
+  assert.notEqual(folderKey('/home/bart/Dev', 'linux'), folderKey('/home/bart/dev', 'linux'));
+  assert.equal(folderKey('/home/bart/Dev/', 'linux'), folderKey('/home/bart/Dev', 'linux'));
+  assert.equal(folderKey('/Users/Bart/Dev/', 'darwin'), folderKey('/users/bart/dev', 'darwin'));
+  assert.equal(folderKey('/', 'linux'), '/');
 });
 
 test('a project is named after the last part of its folder', () => {

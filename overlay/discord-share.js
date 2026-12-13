@@ -4,6 +4,7 @@
 // Tested in test/discord-share.test.js.
 const fs = require('fs');
 const path = require('path');
+const { resolveChildDir } = require('./platform');
 
 const POLL_MS = 2000;
 const MAX_TRIES = 3; // a screenshot Discord refuses three times is skipped, so one bad file never blocks the rest
@@ -46,7 +47,7 @@ function startDiscordShare({ wowDir, discordWebhook }, log = () => {}, prepare =
     log('discordWebhook in config.json is no https://discord.com/api/webhooks/... address; sharing is off');
     return { enabled: false };
   }
-  const dir = path.join(wowDir, 'Screenshots');
+  const dir = resolveChildDir(wowDir, 'Screenshots');
   const list = () => {
     try {
       return fs.readdirSync(dir);
