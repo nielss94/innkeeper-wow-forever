@@ -40,4 +40,17 @@ esac
 unset ELECTRON_RUN_AS_NODE
 cd "$DIR/overlay"
 [ -x node_modules/.bin/electron ] || npm ci
+# At login Electron can start before the panel has registered a tray host.
+# Bound the wait so desktops without a tray can still launch Innkeeper.
+if [ "${1:-}" = --start-hidden ] && [ "$(uname -s)" = Linux ] && command -v busctl >/dev/null 2>&1; then
+  attempts=20
+  while [ "$attempts" -gt 0 ]; do
+    host=$(busctl --user --timeout=250ms get-property org.kde.StatusNotifierWatcher /StatusNotifierWatcher \
+      org.kde.StatusNotifierWatcher IsStatusNotifierHostRegistered 2>/dev/null || true)
+    [ "$host" = "b true" ] && break
+    attempts=$((attempts - 1))
+    sleep 0.25
+  done
+fi
+
 exec ./node_modules/.bin/electron . "$@"
