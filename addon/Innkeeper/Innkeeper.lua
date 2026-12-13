@@ -1,4 +1,5 @@
--- Innkeeper: on a level-up, a death or a good loot it takes a screenshot carrying the event as a data strip.
+-- Innkeeper: on a level-up, a death or a good item won on a Need roll it takes a screenshot carrying the event as
+-- a data strip.
 -- Its screenshots are PNG and the player's own stay JPG: the Innkeeper overlay posts only new PNGs to Discord.
 -- WoW cannot send anything to the internet itself, so the screenshot file is how the event leaves the game.
 -- Settings are typed in game with /innkeeper and kept account-wide in InnkeeperDB.
@@ -7,7 +8,8 @@ local QUALITY_NAMES = { [2] = "Uncommon", [3] = "Rare", [4] = "Epic", [5] = "Leg
 local QUALITY_BY_COLOUR = { ["1eff00"] = 2, ["0070dd"] = 3, ["a335ee"] = 4, ["ff8000"] = 5 }
 local NOT_GEAR = { INVTYPE_BAG = true, INVTYPE_QUIVER = true, INVTYPE_AMMO = true, INVTYPE_NON_EQUIP_IGNORE = true }
 -- What reaches Discord is chosen in the Innkeeper app's settings window, which filters these events: the addon
--- reports every level-up, every death and every drop of this quality or better (3 = blue).
+-- reports every level-up, every death and every item of this quality or better (3 = blue) the player pressed Need on
+-- and received.
 local MIN_QUALITY = 3
 local OLD_SETTINGS = { "minQuality", "gearOnly", "minLevel", "maxLevel", "levels", "deaths", "loot" }
 local ENVIRONMENT = { Falling = "a long fall", Drowning = "drowning", Fatigue = "exhaustion in deep water",
@@ -298,6 +300,29 @@ local function isOwnLoot(message)
   return false
 end
 
+-- Only items the player pressed Need on are shared. WoW posts "You have selected Need for: [item]" in the loot
+-- chat, then "You won: [item]", then "You receive loot: [item]" (seen in the Chattynator history, 2026-12-13).
+-- The item id is kept from the first line until the third arrives; a roll that is lost is forgotten after
+-- NEED_KEPT_SECONDS.
+local NEED_KEPT_SECONDS = 600
+local needPrefix = (LOOT_ROLL_NEED_SELF or "You have selected Need for: %s"):match("^(.-)%%s")
+local neededAt = {} -- item id -> GetTime() of the Need click
+
+local function rememberNeed(message)
+  if not needPrefix or needPrefix == "" or message:sub(1, #needPrefix) ~= needPrefix then return false end
+  local itemId = message:match("|Hitem:(%d+)")
+  if itemId then neededAt[itemId] = GetTime() end
+  return true
+end
+
+-- Whether the player pressed Need on this item in the last NEED_KEPT_SECONDS; the item is then forgotten.
+local function takeNeed(itemId)
+  local at = itemId and neededAt[itemId]
+  if not at then return false end
+  neededAt[itemId] = nil
+  return GetTime() - at <= NEED_KEPT_SECONDS
+end
+
 local function qualityOf(link)
   local _, _, quality = GetItemInfo(link)
   if quality then return quality end
@@ -320,9 +345,10 @@ local function worthSharing(link)
 end
 
 local function onLoot(message, isTest)
-  if not isOwnLoot(message) then return end
+  if rememberNeed(message) or not isOwnLoot(message) then return end
   local link = message:match("(|c[^|]+|Hitem:.-|h|r)") -- both colour formats, see qualityOf
   if not link or not worthSharing(link) then return end
+  if not isTest and not takeNeed(link:match("|Hitem:(%d+)")) then return end
   local _, _, quality, itemLevel, _, _, subType = GetItemInfo(link)
   quality = quality or qualityOf(link)
   local slot = equipSlot(link)
