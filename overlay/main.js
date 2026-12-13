@@ -1,10 +1,11 @@
 // Transparent, always-on-top canvas of terminal panes (running `claude`) drawn over WoW.
-const { app, BrowserWindow, Menu, Tray, dialog, ipcMain, globalShortcut, screen, nativeImage } = require('electron');
+const { app, BrowserWindow, Menu, Tray, Notification, dialog, ipcMain, globalShortcut, screen, nativeImage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
 const pty = require('@lydell/node-pty');
 const { startAddonBridge } = require('./addon-bridge');
+const { addonState, installAddon: installAddonFiles, updateStaleAddon, isGameFolder, isFolder } = require('./addon-files');
 const { normalise, resolveModules, savedOr, resolveClaudeArgs, projectName } = require('./saved-state');
 const { hookSettings, parseSignal } = require('./finish-signals');
 const { startDiscordShare, isWebhookUrl } = require('./discord-share');
@@ -14,13 +15,14 @@ const {
   defaultShell,
   missingClaudeCommand,
   enrichPosixEnv,
-  resolveChildDir,
   windowIconName,
   gameFolderDialogTitle,
 } = require('./platform');
 
 // The alert sound plays while the game has the keyboard, so it cannot wait for a click in the overlay.
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+// Windows shows a notification only for an app with this id; it is the appId of the installer (package.json).
+if (process.platform === 'win32') app.setAppUserModelId('app.innkeeper.overlay');
 // --window opens Innkeeper as an ordinary app window instead of the overlay, for desktops where a click-through
 // overlay cannot work, such as Wayland compositors, which do not tell Electron where the cursor is.
 const WINDOW = process.argv.includes('--window');
@@ -79,60 +81,30 @@ function bundledAddon() {
   return places.find((dir) => fs.existsSync(path.join(dir, 'Innkeeper.toc'))) || null;
 }
 
-function installedAddon(gameDir) {
-  const iface = resolveChildDir(gameDir, 'Interface');
-  const addons = resolveChildDir(iface, 'AddOns');
-  return path.join(addons, 'Innkeeper');
-}
-
-// A game folder is a folder that holds the game's own Interface folder. Nothing is installed anywhere else.
-function isGameFolder(gameDir) {
-  return typeof gameDir === 'string' && !!gameDir && isFolder(resolveChildDir(gameDir, 'Interface'));
-}
-
-// True when every file under source, in any subfolder, has an equal file at the same place under target.
-function sameFiles(source, target) {
-  return fs.readdirSync(source, { withFileTypes: true }).every((entry) => {
-    const from = path.join(source, entry.name);
-    const to = path.join(target, entry.name);
-    if (entry.isDirectory()) return isFolder(to) && sameFiles(from, to);
-    return fs.existsSync(to) && fs.readFileSync(to).equals(fs.readFileSync(from));
-  });
-}
-
-// 'unbundled' | 'no-game-folder' | 'missing' | 'different' | 'current'
-function addonState(gameDir) {
-  const source = bundledAddon();
-  if (!source) return 'unbundled';
-  if (!isGameFolder(gameDir)) return 'no-game-folder';
-  const target = installedAddon(gameDir);
-  if (!fs.existsSync(path.join(target, 'Innkeeper.toc'))) return 'missing';
-  try {
-    return sameFiles(source, target) ? 'current' : 'different';
-  } catch {
-    return 'different';
-  }
-}
-
 // What each module needs, as found right now. The settings window shows it beside the module's switch.
 function moduleStatus(gameDir, webhook) {
   return {
     claudeFound: !!findOnPath(config.claudeCommand),
     webhookValid: isWebhookUrl(webhook),
     gameFolderFound: isGameFolder(gameDir),
-    addon: addonState(gameDir),
+    addon: addonState(bundledAddon(), gameDir),
   };
 }
 
 function installAddon(gameDir) {
-  const source = bundledAddon();
-  if (!source || !isGameFolder(gameDir)) return addonState(gameDir);
-  try {
-    fs.cpSync(source, installedAddon(gameDir), { recursive: true });
-  } catch {
-    return 'failed'; // the settings window says so; a silent failure would look like a button that does nothing
-  }
-  return addonState(gameDir);
+  return installAddonFiles(bundledAddon(), gameDir);
+}
+
+// A new app version brings a newer addon: replace the copy the player installed, and tell them to /reload,
+// because WoW loads addon files only at login or on /reload. Nothing can be typed into the game for them.
+function updateAddonAtStart() {
+  const result = updateStaleAddon(bundledAddon(), wowDir);
+  if (!result || !Notification.isSupported()) return;
+  const body =
+    result === 'updated'
+      ? 'The Innkeeper addon was updated. Type /reload in WoW to load it.'
+      : 'The Innkeeper addon could not be updated. Open the settings and press "Update the addon".';
+  new Notification({ title: 'Innkeeper', body }).show();
 }
 
 async function pickGameFolder() {
@@ -258,14 +230,6 @@ function ptyEnv() {
   env.TERM = 'xterm-256color';
   env.COLORTERM = 'truecolor';
   return env;
-}
-
-function isFolder(folder) {
-  try {
-    return fs.statSync(folder).isDirectory();
-  } catch {
-    return false;
-  }
 }
 
 function createPty(id, pane, cols, rows) {
@@ -574,6 +538,7 @@ if (!SMOKE && !app.requestSingleInstanceLock()) {
     }
 
     removeStaleSignalDirs();
+    if (!SMOKE) updateAddonAtStart();
     createWindow();
     setInterval(readSignals, 400);
     if (!SMOKE) {

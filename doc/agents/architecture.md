@@ -39,7 +39,8 @@ Game data reaches the app only through files the game writes. See [Hard rules](r
 
 | File | Owns |
 |---|---|
-| `main.js` | Electron main process: window, hotkeys, PTYs, IPC handlers, `moduleStatus`, addon install. |
+| `main.js` | Electron main process: window, hotkeys, PTYs, IPC handlers, `moduleStatus`, the addon update at start. |
+| `addon-files.js` | The addon in the game folder: compare with the bundled copy, install, replace an older one. Tested. |
 | `ui/renderer.js`, `ui/style.css`, `ui/index.html` | The bar, tabs, consoles, welcome window and settings window. |
 | `preload.js` | The IPC bridge exposed to the renderer. |
 | `saved-state.js` | Normalising `state.json`: projects, settings, modules, Discord options. Pure, tested. |

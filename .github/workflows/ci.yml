@@ -30,7 +30,7 @@ jobs:
       - name: Syntax check
         working-directory: overlay
         run: |
-          node -e "const { execFileSync } = require('child_process'); for (const f of ['main.js','platform.js','saved-state.js','finish-signals.js','discord-share.js','event-strip.js','addon-bridge.js','preload.js','ui/renderer.js','tools/build.js','tools/release.js']) execFileSync(process.execPath, ['--check', f], { stdio: 'inherit' });"
+          node -e "const { execFileSync } = require('child_process'); for (const f of ['main.js','platform.js','saved-state.js','finish-signals.js','discord-share.js','event-strip.js','addon-bridge.js','addon-files.js','preload.js','ui/renderer.js','tools/build.js','tools/release.js']) execFileSync(process.execPath, ['--check', f], { stdio: 'inherit' });"
 
       - name: Run unit tests
         working-directory: overlay

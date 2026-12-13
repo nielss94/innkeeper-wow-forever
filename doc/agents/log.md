@@ -1,6 +1,7 @@
 # Agent docs update log
 
 ## 2026-12-13
+* **Architecture**: Added `addon-files.js`, which updates an older installed addon at app start; updated [system overview](architecture.md) and [verifying](playbooks/verify.md).
 * **Discord pipeline**: Loot is reported only for items won on a Need roll; updated [Discord pipeline](overlay/discord-sharing.md).
 
 ## 2026-12-09

@@ -21,7 +21,7 @@ sources:
 
    ```bash
    cd overlay
-   for f in main.js platform.js saved-state.js finish-signals.js discord-share.js event-strip.js addon-bridge.js preload.js ui/renderer.js tools/build.js tools/release.js; do node --check "$f"; done
+   for f in main.js platform.js saved-state.js finish-signals.js discord-share.js event-strip.js addon-bridge.js addon-files.js preload.js ui/renderer.js tools/build.js tools/release.js; do node --check "$f"; done
    ```
 
 3. Unit tests: `cd overlay && npm test` (Node's built-in test runner, no Electron needed).

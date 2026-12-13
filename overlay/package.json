@@ -11,7 +11,7 @@
     "start:hidden": "electron . --start-hidden",
     "smoke": "electron . --smoke",
     "package": "node tools/build.js package",
-    "test": "node --test test/saved-state.test.js test/finish-signals.test.js test/discord-share.test.js test/event-strip.test.js test/release.test.js test/platform.test.js test/build.test.js",
+    "test": "node --test test/saved-state.test.js test/finish-signals.test.js test/discord-share.test.js test/event-strip.test.js test/release.test.js test/platform.test.js test/build.test.js test/addon-files.test.js",
     "installer": "node tools/build.js installer",
     "release": "node tools/release.js"
   },

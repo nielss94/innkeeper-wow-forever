@@ -25,6 +25,9 @@ The installer carries the addon, and the Discord module's "Install the addon" bu
 into `<game folder>\Interface\AddOns\Innkeeper`. A newly installed addon needs a full restart of WoW; a reload does not
 find it.
 
+After an app update, the app replaces an installed addon that differs from its own copy when it starts, and a Windows
+notification asks the player to type `/reload` in WoW. An addon the player never installed stays uninstalled.
+
 ## Test in game
 
 Type `/innkeeper test`, or `/innkeeper test level`, `/innkeeper test death` or `/innkeeper test loot`.
