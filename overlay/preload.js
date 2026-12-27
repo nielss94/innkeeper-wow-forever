@@ -10,7 +10,7 @@ contextBridge.exposeInMainWorld('overlay', {
   onSignal: (fn) => ipcRenderer.on('pane:signal', (_e, id, event) => fn(id, event)),
   onGhostToggle: (fn) => ipcRenderer.on('overlay:ghost-toggle', () => fn()),
   onCursor: (fn) => ipcRenderer.on('overlay:cursor', (_e, x, y) => fn(x, y)),
-  moduleStatus: (gameDir, webhook) => ipcRenderer.invoke('modules:status', gameDir, webhook),
+  moduleStatus: (gameDir) => ipcRenderer.invoke('modules:status', gameDir),
   isWebhookUrl: (url) => ipcRenderer.invoke('discord:valid', url),
   installAddon: (gameDir) => ipcRenderer.invoke('addon:install', gameDir),
   pickGameFolder: () => ipcRenderer.invoke('wow:pick-folder'),

@@ -110,28 +110,24 @@ test('an /innkeeper test event is always posted, so the route can be checked wha
 });
 
 const { webhookFor } = require('../event-strip');
-const MAIN = 'https://discord.com/api/webhooks/1/main';
 const CHANNELS = {
-  split: true,
   level: 'https://discord.com/api/webhooks/2/levels',
   death: 'https://discord.com/api/webhooks/3/deaths',
   loot: 'https://discord.com/api/webhooks/4/loot',
 };
 
-test('with one channel for everything, every event goes to the main address', () => {
-  for (const kind of ['level', 'death', 'loot', 'test']) assert.equal(webhookFor({ kind }, MAIN, { ...CHANNELS, split: false }), MAIN);
+test('level-ups, deaths and loot each go to their own address', () => {
+  for (const kind of ['level', 'death', 'loot']) assert.equal(webhookFor({ kind }, CHANNELS), CHANNELS[kind]);
+  assert.equal(webhookFor({ kind: 'death', test: '1' }, CHANNELS), CHANNELS.death, '/innkeeper test death checks the deaths channel');
 });
 
-test('with a channel per event, level-ups, deaths and loot each go to their own address', () => {
-  assert.equal(webhookFor({ kind: 'level' }, MAIN, CHANNELS), CHANNELS.level);
-  assert.equal(webhookFor({ kind: 'death' }, MAIN, CHANNELS), CHANNELS.death);
-  assert.equal(webhookFor({ kind: 'loot' }, MAIN, CHANNELS), CHANNELS.loot);
-  assert.equal(webhookFor({ kind: 'death', test: '1' }, MAIN, CHANNELS), CHANNELS.death, '/innkeeper test death checks the deaths channel');
+test('an event whose address is empty or invalid goes nowhere, not to the channel of another event', () => {
+  assert.equal(webhookFor({ kind: 'loot' }, { ...CHANNELS, loot: '' }), null);
+  assert.equal(webhookFor({ kind: 'loot' }, { ...CHANNELS, loot: 'https://example.com/x' }), null);
 });
 
-test('an event with no valid address of its own goes to the main address, so it is never lost', () => {
-  assert.equal(webhookFor({ kind: 'loot' }, MAIN, { ...CHANNELS, loot: '' }), MAIN);
-  assert.equal(webhookFor({ kind: 'loot' }, MAIN, { ...CHANNELS, loot: 'https://example.com/x' }), MAIN);
-  assert.equal(webhookFor({ kind: 'test' }, MAIN, CHANNELS), MAIN);
-  assert.equal(webhookFor({}, MAIN, CHANNELS), MAIN, 'a screenshot without a readable strip');
+test('a plain test and a screenshot without a readable strip go to the first valid address', () => {
+  assert.equal(webhookFor({ kind: 'test' }, CHANNELS), CHANNELS.level);
+  assert.equal(webhookFor({}, { ...CHANNELS, level: '' }), CHANNELS.death);
+  assert.equal(webhookFor({}, { level: '', death: '', loot: '' }), null);
 });

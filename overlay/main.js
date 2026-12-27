@@ -49,7 +49,6 @@ const config = Object.assign(
     claudeCommand: 'claude',
     display: 0, // index into screen.getAllDisplays(); 0 = primary
     addon: null, // companion addon for the bridge, e.g. { name: 'Innkeeper' }; null = no addon
-    discordWebhook: null, // fallback for the Discord address until one is typed in the settings window
   },
   readJson(path.join(app.getPath('userData'), 'config.json')) || {},
   readJson(path.join(__dirname, 'config.json')) || {}
@@ -69,10 +68,10 @@ function readJson(file) {
 // so everything below can rely on `modules` staying the same while the app runs.
 const startState = normalise(readJson(stateFile()));
 const wowDir = savedOr(startState.wowDir, config.wowDir);
-const discordWebhook = savedOr(startState.discordWebhook, config.discordWebhook);
 const modules = resolveModules(startState.modules, {
   ai: !!findOnPath(config.claudeCommand),
-  discord: isWebhookUrl(discordWebhook),
+  // The addresses have defaults, so the game folder is what tells a player who set Discord sharing up.
+  discord: isGameFolder(wowDir) && Object.values(startState.discordChannels).some(isWebhookUrl),
 });
 
 // The Innkeeper addon travels with the app: beside the exe's resources in a built app, in ../addon from source.
@@ -82,10 +81,9 @@ function bundledAddon() {
 }
 
 // What each module needs, as found right now. The settings window shows it beside the module's switch.
-function moduleStatus(gameDir, webhook) {
+function moduleStatus(gameDir) {
   return {
     claudeFound: !!findOnPath(config.claudeCommand),
-    webhookValid: isWebhookUrl(webhook),
     gameFolderFound: isGameFolder(gameDir),
     addon: addonState(bundledAddon(), gameDir),
   };
@@ -435,7 +433,7 @@ async function runSmoke() {
   app.quit();
 }
 
-// ---------- Discord sharing (off unless config.discordWebhook is set; see discord-share.js) ----------
+// ---------- Discord sharing (off unless the Discord module is on; see discord-share.js) ----------
 
 // Reads the event the Innkeeper addon drew into its screenshot (event-strip.js), cuts that strip off and keeps
 // the event as one JSON line in events.jsonl, for later integrations. A screenshot without a readable strip
@@ -463,7 +461,7 @@ function prepareShot(file) {
     name,
     type: 'image/jpeg',
     message: decoded ? discordMessage(decoded.fields, name) : { username: 'Innkeeper' },
-    webhook: webhookFor(decoded ? decoded.fields : {}, discordWebhook, discordChannels),
+    webhook: webhookFor(decoded ? decoded.fields : {}, discordChannels),
   };
 }
 
@@ -517,9 +515,8 @@ if (!SMOKE && !app.requestSingleInstanceLock()) {
       smokeSettings: SMOKE && process.argv.includes('--smoke-settings'),
       modules, // the modules that run in this start of the app
       wowDir,
-      discordWebhook,
     }));
-    ipcMain.handle('modules:status', (_e, gameDir, webhook) => moduleStatus(gameDir, webhook));
+    ipcMain.handle('modules:status', (_e, gameDir) => moduleStatus(gameDir));
     ipcMain.handle('discord:valid', (_e, url) => isWebhookUrl(url));
     ipcMain.handle('addon:install', (_e, gameDir) => installAddon(gameDir));
     ipcMain.handle('wow:pick-folder', pickGameFolder);
@@ -551,7 +548,7 @@ if (!SMOKE && !app.requestSingleInstanceLock()) {
       });
       if (config.workspace) bridge = startAddonBridge({ ...config, wowDir }, sendWowState);
       // Without a game folder there is no Screenshots folder to watch; the settings window asks for the folder.
-      if (modules.discord && isGameFolder(wowDir)) startDiscordShare({ wowDir, discordWebhook }, (line) => console.error(`[discord] ${line}`), prepareShot);
+      if (modules.discord && isGameFolder(wowDir)) startDiscordShare(wowDir, prepareShot, (line) => console.error(`[discord] ${line}`));
       sendWowState(); // the first poll runs before `bridge` is assigned
     }
   });

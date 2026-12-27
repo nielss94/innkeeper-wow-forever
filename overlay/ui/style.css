@@ -332,7 +332,7 @@ body:not(.mod-ai) .ai-only { display: none !important; }
 .status-ok { color: var(--ok); }
 .status-bad { color: var(--warn); }
 #settings-window .apply { margin-top: 8px; color: var(--gold-soft); }
-#settings-window .apply[hidden], .module button[hidden] { display: none; }
+#settings-window .row[hidden], .module button[hidden] { display: none; }
 
 /* ---------- welcome window ---------- */
 

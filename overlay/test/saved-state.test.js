@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { normalise, resolveModules, savedOr, claudeArgs, resolveClaudeArgs, sessionFile, projectName, folderKey } = require('../saved-state');
+const { isWebhookUrl } = require('../discord-share');
 
 const SESSION = 'f4e83ea5-7fe5-449d-b1c8-994abb458339';
 
@@ -216,20 +217,17 @@ test('an undecided module is on when what it needs was found, and a saved choice
   assert.deepEqual(resolveModules({ ai: true, discord: null }, { ai: false, discord: true }), { ai: true, discord: true });
 });
 
-test('the Discord address and the WoW folder are kept as text, and one never saved is null', () => {
-  const state = normalise({ version: 2, projects: [], discordWebhook: 'https://discord.com/api/webhooks/1/abc', wowDir: 'D:/Games/WoW' });
-  assert.equal(state.discordWebhook, 'https://discord.com/api/webhooks/1/abc');
-  assert.equal(state.wowDir, 'D:/Games/WoW');
-  assert.equal(normalise({ version: 2, projects: [], discordWebhook: 5, wowDir: null }).discordWebhook, null);
+test('the WoW folder is kept as text, and one never saved is null', () => {
+  assert.equal(normalise({ version: 2, projects: [], wowDir: 'D:/Games/WoW' }).wowDir, 'D:/Games/WoW');
+  assert.equal(normalise({ version: 2, projects: [], wowDir: 5 }).wowDir, null);
   assert.equal(normalise(null).wowDir, null);
 });
 
-test('an address the user cleared stays cleared: empty text is a saved choice, unlike null', () => {
-  const cleared = normalise({ version: 2, projects: [], discordWebhook: '', wowDir: '' });
-  assert.equal(cleared.discordWebhook, '');
+test('a folder the user cleared stays cleared: empty text is a saved choice, unlike null', () => {
+  const cleared = normalise({ version: 2, projects: [], wowDir: '' });
   assert.equal(cleared.wowDir, '');
-  assert.equal(savedOr(cleared.discordWebhook, 'https://fallback'), '');
-  assert.equal(savedOr(null, 'https://fallback'), 'https://fallback');
+  assert.equal(savedOr(cleared.wowDir, 'D:/fallback'), '');
+  assert.equal(savedOr(null, 'D:/fallback'), 'D:/fallback');
   assert.equal(savedOr(null, null), '');
 });
 
@@ -253,12 +251,34 @@ test('saved Discord share choices are kept, and unreadable ones fall back to the
   assert.equal(odd.deaths, true);
 });
 
-test('the Discord channels default to one channel for everything, with no address per event', () => {
-  assert.deepEqual(normalise(null).discordChannels, { split: false, level: '', death: '', loot: '' });
+const DEFAULTS = normalise(null).discordChannels;
+const channelsOf = (raw) => normalise({ version: 2, projects: [], ...raw }).discordChannels;
+const hook = (name) => `https://discord.com/api/webhooks/1/${name}`;
+
+test('each Discord event has its own valid default address', () => {
+  assert.deepEqual(Object.keys(DEFAULTS), ['level', 'death', 'loot']);
+  for (const url of Object.values(DEFAULTS)) assert.ok(isWebhookUrl(url));
+  assert.equal(new Set(Object.values(DEFAULTS)).size, 3);
 });
 
-test('saved Discord channels are kept, and anything that is no text or switch is dropped', () => {
-  const raw = { version: 2, projects: [], discordChannels: { split: true, level: 'https://discord.com/api/webhooks/2/a', death: 5, loot: ' https://x ' } };
-  assert.deepEqual(normalise(raw).discordChannels, { split: true, level: 'https://discord.com/api/webhooks/2/a', death: '', loot: 'https://x' });
-  assert.equal(normalise({ version: 2, projects: [], discordChannels: { split: 'yes' } }).discordChannels.split, false);
+test('saved Discord addresses are kept, a cleared one stays cleared, and anything that is no text gets the default', () => {
+  assert.deepEqual(channelsOf({ discordChannels: { level: ` ${hook('a')} `, death: '', loot: 5 } }), { level: hook('a'), death: '', loot: DEFAULTS.loot });
+});
+
+test('an old main address of the player moves to every event that used it', () => {
+  const own = { level: hook('main'), death: hook('main'), loot: hook('main') };
+  assert.deepEqual(channelsOf({ discordWebhook: hook('main') }), own);
+  assert.deepEqual(channelsOf({ discordWebhook: hook('main'), discordChannels: { split: false, level: '', death: hook('unused'), loot: '' } }), own);
+  assert.deepEqual(channelsOf({ discordWebhook: hook('main'), discordChannels: { split: true, level: '', death: hook('d'), loot: 'junk' } }), { ...own, death: hook('d') });
+});
+
+test('the old shared main address, or none, gives each event its default', () => {
+  assert.deepEqual(channelsOf({ discordWebhook: DEFAULTS.level, discordChannels: { split: false, level: '', death: '', loot: '' } }), DEFAULTS);
+  assert.deepEqual(channelsOf({ discordWebhook: '', discordChannels: { split: false, level: '', death: '', loot: '' } }), DEFAULTS);
+});
+
+test('moving the old addresses happens once: the saved result loads unchanged', () => {
+  const once = normalise({ version: 2, projects: [], discordWebhook: hook('main') });
+  assert.ok(!('discordWebhook' in once));
+  assert.deepEqual(normalise({ ...once, discordChannels: { ...once.discordChannels, loot: '' } }).discordChannels, { level: hook('main'), death: hook('main'), loot: '' });
 });

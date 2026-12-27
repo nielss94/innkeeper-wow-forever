@@ -2,6 +2,8 @@
 
 **Goal:** Let a WoW player talk to Claude in a transparent overlay that knows their character. **Overlay-only for now** (user decision, 2026-12-01). The project keeps its structure for a companion addon later.
 
+**Update (2026-12-27):** Discord sharing has a webhook address per event with built-in defaults; the main address (`discordWebhook`) and the "one channel for everything" choice described below are gone (`migrateChannels` in `overlay/saved-state.js` converts old states).
+
 **Resume point (2026-12-06):** see "Next session: test Discord sharing" below. Earlier resume point: The ClaudeConsole addon was removed on 2026-12-01 after the live-channel tests (see Decisions). Next: **define Innkeeper's purpose with the user** (see "Purpose: to be decided"), then plan overlay-only features. The addon-based items in Phases 1 and 2 below are **parked** until an addon returns.
 
 _Written 2026-12-01. Not a git repository yet._

@@ -4,7 +4,7 @@ title: Modules and settings
 description: How the AI and Discord modules switch on, and how to add a module or a setting.
 tags: [overlay, settings, modules]
 status: stable
-generated: { by: amp/claude-opus-5-5, at: 2026-12-09T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-27T12:00:00Z }
 sources:
   - id: saved-state
     resource: ../../../overlay/saved-state.js
@@ -21,13 +21,13 @@ sources:
 | Module | Covers | Needs |
 |---|---|---|
 | `ai` | Project tabs, Claude and shell consoles, finish alert, ghost mode | Claude Code on PATH |
-| `discord` | Posting the addon's event screenshots | Game folder, a valid webhook address, the addon |
+| `discord` | Posting the addon's event screenshots | Game folder, a valid webhook address per event (defaults are built in), the addon |
 
 Saved `modules[id]` is `true`, `false` or `null` (nobody chose yet). `resolveModules` lets a saved choice win; an
 undecided module runs when what it needs was found. The first start saves what runs as the choice, so a switch never
 flips by itself later. `main.js` fixes the modules once per run; "Apply and restart" in the settings window restarts.
 
-For `discordWebhook` and `wowDir`, `null` means never saved and the `config.json` fallback applies; an empty string is
+For `wowDir`, `null` means never saved and the `config.json` fallback applies; an empty string is
 the player's own clearing and wins (`savedOr`).[^handoff]
 
 # Add a module

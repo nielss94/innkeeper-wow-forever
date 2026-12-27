@@ -605,18 +605,17 @@ function toggleSettings(open = settingsWindow.hidden) {
 let runningModules = { ai: true, discord: false }; // what this start of the app runs; replaced at start
 let wantedModules = { ai: null, discord: null }; // the saved choice per module; null = nobody chose yet
 let gameDir = ''; // the game folder, for the Discord module and the addon
-let discordWebhook = ''; // the address the Discord module posts to
 // Which events the Discord module posts (saved-state.js normaliseShare). Saved at once and used by the app
 // straight away, so unlike a module switch it needs no restart.
 let discordShare = { levels: true, deaths: true, loot: true, minQuality: 3, gearOnly: true, minLevel: 1, maxLevel: 999 };
-// Which channel each kind of event goes to (saved-state.js normaliseChannels); applied at once, like discordShare.
-let discordChannels = { split: false, level: '', death: '', loot: '' };
+// The webhook address of each kind of event (saved-state.js normaliseChannels); applied at once, like discordShare.
+let discordChannels = { level: '', death: '', loot: '' };
 let startChoice = ''; // modulesChoice() at start; a different value now means a restart is needed
 // The saved projects while the AI module is off: kept as they were, so switching it back on restores them.
 let dormant = null;
 
 const wanted = (id) => wantedModules[id] ?? runningModules[id];
-const modulesChoice = () => JSON.stringify([wanted('ai'), wanted('discord'), gameDir, discordWebhook]);
+const modulesChoice = () => JSON.stringify([wanted('ai'), wanted('discord'), gameDir]);
 
 // The "Modules" section of the settings window. A switch is saved at once and takes effect when the app
 // restarts, which the "Apply and restart" button does.
@@ -647,7 +646,7 @@ function buildModules() {
   const aiCheck = button('Check again', () => refresh());
   ai.block.append(el('div', { className: 'row' }, aiStatus, aiCheck));
 
-  const discord = moduleBox('discord', 'Innkeeper Discord', 'Posts your level-ups, deaths and rare loot to a Discord channel. Needs the Innkeeper addon in the game.');
+  const discord = moduleBox('discord', 'Innkeeper Discord', 'Posts your level-ups, deaths and rare loot to Discord, each to its own webhook. Needs the Innkeeper addon in the game.');
   const folderStatus = el('span', {});
   const folderRow = el('div', { className: 'row' }, folderStatus, button('Choose...', async () => {
     const picked = await api.pickGameFolder();
@@ -656,13 +655,6 @@ function buildModules() {
     scheduleSave();
     refresh();
   }));
-  const webhookInput = el('input', { type: 'password', placeholder: 'https://discord.com/api/webhooks/...', value: discordWebhook });
-  webhookInput.addEventListener('input', () => {
-    discordWebhook = webhookInput.value.trim();
-    scheduleSave();
-    refresh();
-  });
-  const webhookStatus = el('span', {});
   const addonStatus = el('span', {});
   const addonInstall = button('Install the addon', async () => {
     const result = await api.installAddon(gameDir);
@@ -697,18 +689,18 @@ function buildModules() {
     discordShare.minQuality = Number(quality.value);
     scheduleSave();
   });
-  // Where to post: one channel for everything, or a webhook address per kind of event. Used by the app at once.
-  const split = el('select', {},
-    el('option', { value: 'one', textContent: 'One channel for everything' }),
-    el('option', { value: 'split', textContent: 'A channel per event' }));
-  split.value = discordChannels.split ? 'split' : 'one';
-  const channelRows = [];
+  // Where to post: a webhook address per kind of event. Used by the app at once.
   const channelRow = (kind, text) => {
-    const input = el('input', { type: 'password', placeholder: 'Empty: the main channel', value: discordChannels[kind] });
+    const input = el('input', { type: 'password', placeholder: 'https://discord.com/api/webhooks/...', value: discordChannels[kind] });
     const status = el('span', {});
+    const statusRow = el('div', { className: 'row' }, status);
     const check = async () => {
-      const valid = await api.isWebhookUrl(discordChannels[kind]);
-      mark(status, valid || !discordChannels[kind], valid ? '' : discordChannels[kind] ? 'Not a webhook address: posts go to the main channel.' : '');
+      const url = discordChannels[kind];
+      const valid = await api.isWebhookUrl(url);
+      if (url !== discordChannels[kind]) return; // typed on since; a newer check answers
+      statusRow.hidden = valid;
+      mark(status, valid, valid ? '' : url ? 'Not a webhook address: these are not posted.' : 'No webhook address: these are not posted.');
+      if (!settingsWindow.hidden) placeSettings();
     };
     input.addEventListener('input', () => {
       discordChannels[kind] = input.value.trim();
@@ -716,27 +708,14 @@ function buildModules() {
       check();
     });
     check();
-    const rows = [el('div', { className: 'row' }, el('span', { textContent: text }), input), el('div', { className: 'row' }, status)];
-    channelRows.push(...rows);
-    return rows;
+    return [el('div', { className: 'row' }, el('span', { textContent: text }), input), statusRow];
   };
-  const showChannels = () => {
-    for (const row of channelRows) row.hidden = !discordChannels.split;
-    if (!settingsWindow.hidden) placeSettings();
-  };
-  split.addEventListener('change', () => {
-    discordChannels.split = split.value === 'split';
-    scheduleSave();
-    showChannels();
-  });
   const whereRows = [
-    el('div', { className: 'row share-head', textContent: 'Where to post' }),
-    el('div', { className: 'row' }, split),
+    el('div', { className: 'row share-head', textContent: 'Where to post: a webhook address per event' }),
     ...channelRow('level', 'Level-ups'),
     ...channelRow('death', 'Deaths'),
     ...channelRow('loot', 'Loot'),
   ];
-  showChannels();
 
   const shareRows = [
     el('div', { className: 'row share-head', textContent: 'What to post' }),
@@ -748,8 +727,6 @@ function buildModules() {
 
   discord.block.append(
     folderRow,
-    el('div', { className: 'row' }, el('span', { textContent: 'Main webhook address' }), webhookInput),
-    el('div', { className: 'row' }, webhookStatus),
     el('div', { className: 'row' }, addonStatus, addonInstall),
     ...whereRows,
     ...shareRows
@@ -778,7 +755,7 @@ function buildModules() {
   };
 
   async function refresh() {
-    const status = await api.moduleStatus(gameDir, discordWebhook);
+    const status = await api.moduleStatus(gameDir);
     ai.box.checked = wanted('ai');
     ai.box.disabled = !status.claudeFound && !wanted('ai'); // nothing to switch on without Claude Code
     mark(aiStatus, status.claudeFound, status.claudeFound ? 'Claude Code is installed.' : 'Claude Code is not installed. Get it at claude.com/claude-code.');
@@ -786,7 +763,6 @@ function buildModules() {
 
     discord.box.checked = wanted('discord');
     mark(folderStatus, status.gameFolderFound, gameDir ? `Game folder: ${gameDir}` : 'No game folder chosen.');
-    mark(webhookStatus, status.webhookValid, status.webhookValid ? 'The webhook address looks right.' : 'Paste the webhook address of your Discord channel.');
     mark(addonStatus, status.addon === 'current', ADDON_TEXT[status.addon]);
     addonInstall.hidden = !['missing', 'different'].includes(status.addon);
     addonInstall.textContent = status.addon === 'different' ? 'Update the addon' : 'Install the addon';
@@ -906,7 +882,6 @@ function saveNow() {
       recent: recent.map((folder) => folder.path),
       settings,
       modules: wantedModules,
-      discordWebhook,
       wowDir: gameDir,
       discordShare,
       discordChannels,
@@ -954,7 +929,6 @@ window.__dump = () =>
   wantedModules = { ...state.modules };
   for (const id of Object.keys(runningModules)) if (wantedModules[id] === null) wantedModules[id] = runningModules[id];
   gameDir = config.wowDir;
-  discordWebhook = config.discordWebhook;
   discordShare = { ...state.discordShare };
   discordChannels = { ...state.discordChannels };
   startChoice = modulesChoice();

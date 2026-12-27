@@ -109,12 +109,13 @@ function shouldPost(fields, share) {
   return true;
 }
 
-// The webhook an event posts to. With one channel for everything (channels.split off) that is the main address.
-// With a channel per event, a level-up, death or loot goes to its own address (saved-state.js normaliseChannels);
-// an event with no valid address of its own, a plain /innkeeper test included, goes to the main address.
-function webhookFor(fields, mainWebhook, channels) {
-  const own = channels && channels.split ? channels[fields.kind] : null;
-  return isWebhookUrl(own) ? own : mainWebhook;
+// The webhook an event posts to: a level-up, death or loot goes to its own address (saved-state.js normaliseChannels),
+// and to none when that address is empty or invalid. What is no such event, a plain /innkeeper test or a screenshot
+// without a readable strip, goes to the first valid address, so the route can be checked.
+function webhookFor(fields, channels) {
+  const kinds = ['level', 'death', 'loot'];
+  const candidates = kinds.includes(fields.kind) ? [channels[fields.kind]] : kinds.map((kind) => channels[kind]);
+  return candidates.find(isWebhookUrl) || null;
 }
 
 module.exports = { decodeStrip, discordMessage, shouldPost, webhookFor };

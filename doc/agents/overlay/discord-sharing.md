@@ -4,7 +4,7 @@ title: Discord sharing pipeline
 description: From an in-game event to a Discord post, through the screenshot data strip.
 tags: [overlay, addon, discord, data-strip]
 status: stable
-generated: { by: amp/claude-opus-5-5, at: 2026-12-09T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-27T12:00:00Z }
 sources:
   - id: event-strip
     resource: ../../../overlay/event-strip.js
@@ -31,8 +31,10 @@ once, so the addon encodes the event into its own screenshot.[^event-strip]
    player's own screenshots stay JPG, so a new PNG means "share this".
 3. **`discord-share.js`** polls `Screenshots/` every 2 s for new PNGs. A file Discord refuses 3 times is skipped.[^discord-share]
 4. **`event-strip.js`** decodes the strip (`decodeStrip`), cuts it off, and builds the embed (`discordMessage`).
-5. `shouldPost` applies the player's "What to post" filter (`discordShare`); `webhookFor` picks the channel
-   (`discordChannels`, falling back to the main webhook).
+5. `shouldPost` applies the player's "What to post" filter (`discordShare`); `webhookFor` picks the webhook
+   of the event (`discordChannels`: one address each for level-ups, deaths and loot, with defaults in
+   `saved-state.js`). An event with an empty or invalid address is not posted; a plain `/innkeeper test` or an
+   unreadable strip goes to the first valid address. `migrateChannels` converts the single address of 0.5.x.
 6. Every decoded event is appended to `events.jsonl`, posted or not.
 
 # Strip layout

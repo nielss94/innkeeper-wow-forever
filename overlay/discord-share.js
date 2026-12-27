@@ -1,6 +1,6 @@
-// Discord sharing: posts the screenshots the Innkeeper addon takes (level-up, death, rare loot) to a Discord webhook.
+// Discord sharing: posts the screenshots the Innkeeper addon takes (level-up, death, rare loot) to Discord webhooks.
 // The addon saves its screenshots as PNG and the player's own screenshots stay JPG, so a new PNG in the
-// Screenshots folder means "share this". Off unless overlay/config.json holds "discordWebhook".
+// Screenshots folder means "share this". main.js starts it when the Discord module is on.
 // Tested in test/discord-share.test.js.
 const fs = require('fs');
 const path = require('path');
@@ -18,35 +18,25 @@ function newShots(names, seen) {
   return names.filter((name) => /\.png$/i.test(name) && !seen.has(name));
 }
 
-// The screenshot as it is, with no message: what is sent when the app has nothing to add.
-function rawShot(file) {
-  return { buffer: fs.readFileSync(file), name: path.basename(file), type: 'image/png', message: { username: 'Innkeeper' } };
-}
-
 // Sends one screenshot as an attached file. prepare(file) returns the picture to attach and the message to send
 // with it; main.js passes one that reads the addon's event strip and cuts it off (event-strip.js).
 // prepare returns null for a screenshot the share choices leave out: nothing is sent.
-// prepared.webhook, when set, is the address this one event goes to instead of webhookUrl (a channel per event).
+// prepared.webhook is the address this event goes to; without one (the player cleared it) nothing is sent.
 // Returns true when the webhook accepted it, or when there was nothing to send.
-async function postShot(webhookUrl, file, prepare = rawShot) {
+async function postShot(file, prepare) {
   const prepared = prepare(file);
-  if (!prepared) return true;
+  if (!prepared || !prepared.webhook) return true;
   const { buffer, name, type, message } = prepared;
   const form = new FormData();
   form.append('payload_json', JSON.stringify(message));
   form.append('files[0]', new Blob([buffer], { type }), name);
-  const res = await fetch(prepared.webhook || webhookUrl, { method: 'POST', body: form });
+  const res = await fetch(prepared.webhook, { method: 'POST', body: form });
   return res.ok;
 }
 
 // Checks the Screenshots folder every POLL_MS. Screenshots already there at start are never sent.
 // A file is sent once its size stayed the same between two checks, so WoW has finished writing it.
-function startDiscordShare({ wowDir, discordWebhook }, log = () => {}, prepare = rawShot) {
-  if (!discordWebhook) return { enabled: false };
-  if (!isWebhookUrl(discordWebhook)) {
-    log('discordWebhook in config.json is no https://discord.com/api/webhooks/... address; sharing is off');
-    return { enabled: false };
-  }
+function startDiscordShare(wowDir, prepare, log = () => {}) {
   const dir = resolveChildDir(wowDir, 'Screenshots');
   const list = () => {
     try {
@@ -78,7 +68,7 @@ function startDiscordShare({ wowDir, discordWebhook }, log = () => {}, prepare =
         }
         let ok = false;
         try {
-          ok = await postShot(discordWebhook, file, prepare);
+          ok = await postShot(file, prepare);
         } catch (err) {
           log(`posting ${name} failed: ${err.message}`);
         }
@@ -94,7 +84,6 @@ function startDiscordShare({ wowDir, discordWebhook }, log = () => {}, prepare =
       busy = false;
     }
   }, POLL_MS);
-  return { enabled: true };
 }
 
 module.exports = { newShots, postShot, isWebhookUrl, startDiscordShare };

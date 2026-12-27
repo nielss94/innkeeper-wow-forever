@@ -1,6 +1,7 @@
 // The overlay's saved state: the project tabs, the panes of each project and the session id of each Claude pane.
 // Everything here is pure, so it is tested without Electron (test/saved-state.test.js).
 const path = require('path');
+const { isWebhookUrl } = require('./discord-share');
 
 const VERSION = 2;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -67,7 +68,7 @@ function normaliseModules(raw) {
 }
 
 // Which modules run: the saved choice, or for an undecided module whether what it needs was found on this PC
-// (found.ai: Claude Code is installed; found.discord: a Discord address is set).
+// (found.ai: Claude Code is installed; found.discord: the game folder and a Discord address are set).
 function resolveModules(saved, found) {
   const running = {};
   for (const id of MODULE_IDS) running[id] = typeof saved[id] === 'boolean' ? saved[id] : !!found[id];
@@ -90,14 +91,36 @@ function normaliseShare(raw) {
   return share;
 }
 
-// Where the Discord module posts each kind of event (event-strip.js webhookFor). split off: everything goes to
-// discordWebhook. split on: level-ups, deaths and loot each go to their own address; an empty one means the main.
-const CHANNEL_KINDS = ['level', 'death', 'loot'];
+// Where the Discord module posts each kind of event (event-strip.js webhookFor): a webhook address per event.
+// These defaults are public on purpose (owner's decision, 2026-12-27). An empty text is the player's own clearing:
+// that event is not posted.
+const CHANNEL_DEFAULTS = {
+  level: 'https://discord.com/api/webhooks/1578938034705928194/eUZVIDBN9GoIHxNaAPK5ALMvxtxSxs9ieGW_rWQu_j1LCUC94wgR4b_OH6jXL2N432f3',
+  death: 'https://discord.com/api/webhooks/1586802351572910152/242dUJ-udhxQN-lYKKfPb9HfFHHqqQCuMwoDB97m_BcWIWu5-C6bA9q2XhM2jJx5GirK',
+  loot: 'https://discord.com/api/webhooks/1586802750833037332/Rd7P-DUaoynWVkap9Qensum0DRL0uhsOreFkMeFYBk8M80mV30Qez9GQbP6xlTsUprJl',
+};
 
 function normaliseChannels(raw) {
-  const channels = { split: false };
-  for (const kind of CHANNEL_KINDS) channels[kind] = raw && typeof raw[kind] === 'string' ? raw[kind].trim() : '';
-  if (raw && typeof raw.split === 'boolean') channels.split = raw.split;
+  const channels = { ...CHANNEL_DEFAULTS };
+  for (const kind of Object.keys(channels)) if (raw && typeof raw[kind] === 'string') channels[kind] = raw[kind].trim();
+  return channels;
+}
+
+// Up to 0.5.3 there was one main address (discordWebhook), and addresses per event only with discordChannels.split
+// on, where an empty or invalid one meant the main address. A player's own main address is copied to the events
+// that used it, so their posts stay in their channel. The main address that is now the level-up default was the
+// shared one: events that used it get their own default, as do events that had no address at all.
+function migrateChannels(raw) {
+  const old = raw.discordChannels || {};
+  if (typeof raw.discordWebhook !== 'string' && typeof old.split !== 'boolean') return raw.discordChannels;
+  const main = typeof raw.discordWebhook === 'string' ? raw.discordWebhook.trim() : '';
+  const ownMain = isWebhookUrl(main) && main !== CHANNEL_DEFAULTS.level;
+  const channels = {};
+  for (const kind of Object.keys(CHANNEL_DEFAULTS)) {
+    const own = typeof old[kind] === 'string' ? old[kind].trim() : '';
+    if (old.split === true && isWebhookUrl(own)) channels[kind] = own;
+    else if (ownMain) channels[kind] = main;
+  }
   return channels;
 }
 
@@ -132,20 +155,18 @@ function normalise(raw) {
     recent: [],
     settings: normaliseSettings(null),
     modules: normaliseModules(null),
-    // Where the Discord module posts; a secret, so it lives here and never in the app's own files.
+    // The game folder, such as ...\World of Warcraft\_forever_.
     // null = never saved; '' = the user cleared it, which is a choice and must not be overruled (savedOr).
-    discordWebhook: null,
-    wowDir: null, // the game folder, such as ...\World of Warcraft\_forever_; null and '' as above
+    wowDir: null,
     discordShare: normaliseShare(null),
-    discordChannels: normaliseChannels(null), // addresses per event: secrets, like discordWebhook
+    discordChannels: normaliseChannels(null), // a player's own addresses are secrets: they live here only
   };
   if (!raw || raw.version !== VERSION || !Array.isArray(raw.projects)) return state;
   state.settings = normaliseSettings(raw.settings);
   state.modules = normaliseModules(raw.modules);
-  if (typeof raw.discordWebhook === 'string') state.discordWebhook = raw.discordWebhook;
   if (typeof raw.wowDir === 'string') state.wowDir = raw.wowDir;
   state.discordShare = normaliseShare(raw.discordShare);
-  state.discordChannels = normaliseChannels(raw.discordChannels);
+  state.discordChannels = normaliseChannels(migrateChannels(raw));
   if (Number.isFinite(raw.alpha)) state.alpha = Math.min(Math.max(raw.alpha, 30), 100);
   if (raw.bar && Number.isFinite(raw.bar.x) && Number.isFinite(raw.bar.y)) state.bar = { x: raw.bar.x, y: raw.bar.y };
 

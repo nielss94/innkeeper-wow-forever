@@ -12,7 +12,7 @@ game writes: SavedVariables, and the screenshots of its own addon.
   tray icon.
 - A sound and a glow when a Claude console finishes or needs an answer.
 - Ghost mode: dimmed consoles that let clicks through to the game, toggled with `Ctrl+Alt+G`.
-- Discord sharing: the Innkeeper addon screenshots level-ups, deaths and loot, and the app posts them to a webhook.
+- Discord sharing: the Innkeeper addon screenshots level-ups, deaths and loot, and the app posts each to its own webhook.
 - Modules switched on or off in the settings window, so a player without Claude Code can use Discord sharing alone.
 
 # Usage
@@ -63,4 +63,4 @@ The repository holds these parts:
 | `doc/` | The player install guide, the release guide and the notes of each release. |
 
 Everything stays on the player's PC, except what a Claude session sends to Anthropic and what the Discord module
-posts to the player's own webhook.
+posts to the webhook addresses in its settings (by default Innkeeper's shared Discord channels).
