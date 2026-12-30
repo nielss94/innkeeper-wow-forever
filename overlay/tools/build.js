@@ -104,7 +104,7 @@ async function runPackage({ platform, arch }) {
     appBundleId: 'app.innkeeper.overlay',
     appCategoryType: 'public.app-category.utilities',
     extraResource: [path.join(repoDir, 'addon', 'Innkeeper')],
-    ignore: [/^\/smoke-out/, /^\/test/, /^\/tools/, /^\/config\.json/, /^\/\.agent-grid/],
+    ignore: [/^\/smoke-out/, /^\/test/, /^\/tools/, /^\/config\.json/, /^\/\.env/, /^\/\.agent-grid/],
   };
   const paths = await packager(options);
   if (platform === 'linux') {

@@ -1,5 +1,8 @@
 # Agent docs update log
 
+## 2026-12-30
+* **Discord webhooks**: The default addresses are secrets from the environment or `overlay/.env`, no longer in code; updated [hard rules](rules.md), [modules](overlay/modules.md) and [Discord pipeline](overlay/discord-sharing.md).
+
 ## 2026-12-27
 * **Discord webhooks**: One address per event with built-in defaults, no main address; updated [hard rules](rules.md), [modules](overlay/modules.md) and [Discord pipeline](overlay/discord-sharing.md).
 

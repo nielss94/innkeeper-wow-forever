@@ -1,7 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { normalise, resolveModules, savedOr, claudeArgs, resolveClaudeArgs, sessionFile, projectName, folderKey } = require('../saved-state');
-const { isWebhookUrl } = require('../discord-share');
+// The default Discord addresses are read from the environment when saved-state.js loads.
+for (const kind of ['LEVEL', 'DEATH', 'LOOT']) process.env[`INNKEEPER_WEBHOOK_${kind}`] = `https://discord.com/api/webhooks/9/${kind}`;
+const { normalise, ownChannels, resolveModules, savedOr, claudeArgs, resolveClaudeArgs, sessionFile, projectName, folderKey } = require('../saved-state');
 
 const SESSION = 'f4e83ea5-7fe5-449d-b1c8-994abb458339';
 
@@ -255,10 +256,15 @@ const DEFAULTS = normalise(null).discordChannels;
 const channelsOf = (raw) => normalise({ version: 2, projects: [], ...raw }).discordChannels;
 const hook = (name) => `https://discord.com/api/webhooks/1/${name}`;
 
-test('each Discord event has its own valid default address', () => {
-  assert.deepEqual(Object.keys(DEFAULTS), ['level', 'death', 'loot']);
-  for (const url of Object.values(DEFAULTS)) assert.ok(isWebhookUrl(url));
-  assert.equal(new Set(Object.values(DEFAULTS)).size, 3);
+test('each Discord event gets its default address from its own environment variable', () => {
+  const address = (kind) => `https://discord.com/api/webhooks/9/${kind}`;
+  assert.deepEqual(DEFAULTS, { level: address('LEVEL'), death: address('DEATH'), loot: address('LOOT') });
+});
+
+test('the state file gets only the addresses that differ from the default, and a cleared one stays cleared', () => {
+  const channels = { level: DEFAULTS.level, death: '', loot: hook('own') };
+  assert.deepEqual(ownChannels(channels), { death: '', loot: hook('own') });
+  assert.deepEqual(channelsOf({ discordChannels: ownChannels(channels) }), channels);
 });
 
 test('saved Discord addresses are kept, a cleared one stays cleared, and anything that is no text gets the default', () => {

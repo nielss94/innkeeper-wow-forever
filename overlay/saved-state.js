@@ -92,18 +92,23 @@ function normaliseShare(raw) {
 }
 
 // Where the Discord module posts each kind of event (event-strip.js webhookFor): a webhook address per event.
-// These defaults are public on purpose (owner's decision, 2026-12-27). An empty text is the player's own clearing:
-// that event is not posted.
-const CHANNEL_DEFAULTS = {
-  level: 'https://discord.com/api/webhooks/1578938034705928194/eUZVIDBN9GoIHxNaAPK5ALMvxtxSxs9ieGW_rWQu_j1LCUC94wgR4b_OH6jXL2N432f3',
-  death: 'https://discord.com/api/webhooks/1586802351572910152/242dUJ-udhxQN-lYKKfPb9HfFHHqqQCuMwoDB97m_BcWIWu5-C6bA9q2XhM2jJx5GirK',
-  loot: 'https://discord.com/api/webhooks/1586802750833037332/Rd7P-DUaoynWVkap9Qensum0DRL0uhsOreFkMeFYBk8M80mV30Qez9GQbP6xlTsUprJl',
-};
+// The defaults are secrets, so they come from the environment (main.js loads overlay/.env); without them an event has
+// no address. An empty text is the player's own clearing: that event is not posted.
+const CHANNEL_ENV = { level: 'INNKEEPER_WEBHOOK_LEVEL', death: 'INNKEEPER_WEBHOOK_DEATH', loot: 'INNKEEPER_WEBHOOK_LOOT' };
+const CHANNEL_DEFAULTS = Object.fromEntries(
+  Object.entries(CHANNEL_ENV).map(([kind, name]) => [kind, (process.env[name] || '').trim()])
+);
 
 function normaliseChannels(raw) {
   const channels = { ...CHANNEL_DEFAULTS };
   for (const kind of Object.keys(channels)) if (raw && typeof raw[kind] === 'string') channels[kind] = raw[kind].trim();
   return channels;
+}
+
+// The addresses to write to the state file: without those that are the default, so a changed .env applies at the next
+// start and its secrets are not copied.
+function ownChannels(channels) {
+  return Object.fromEntries(Object.entries(channels).filter(([kind, url]) => url !== CHANNEL_DEFAULTS[kind]));
 }
 
 // Up to 0.5.3 there was one main address (discordWebhook), and addresses per event only with discordChannels.split
@@ -159,7 +164,7 @@ function normalise(raw) {
     // null = never saved; '' = the user cleared it, which is a choice and must not be overruled (savedOr).
     wowDir: null,
     discordShare: normaliseShare(null),
-    discordChannels: normaliseChannels(null), // a player's own addresses are secrets: they live here only
+    discordChannels: normaliseChannels(null), // secrets; the state file holds only the player's own (ownChannels)
   };
   if (!raw || raw.version !== VERSION || !Array.isArray(raw.projects)) return state;
   state.settings = normaliseSettings(raw.settings);
@@ -210,4 +215,4 @@ function resolveClaudeArgs(claudeDir, cwd, pane, exists) {
   return claudeArgs(sessionId, !!sessionId && exists(sessionFile(claudeDir, cwd, sessionId)));
 }
 
-module.exports = { normalise, resolveModules, savedOr, claudeArgs, resolveClaudeArgs, sessionFile, projectName, folderKey };
+module.exports = { CHANNEL_ENV, normalise, ownChannels, resolveModules, savedOr, claudeArgs, resolveClaudeArgs, sessionFile, projectName, folderKey };
