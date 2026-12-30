@@ -5,7 +5,8 @@ dist/
 # Hidden test runs write screenshots of the settings window here, which can show a webhook address
 overlay/smoke-out/
 
-# Local values of the developer: the Discord webhook address and the game folder
+# Local values of the developer: the Discord webhook addresses and the game folder
+overlay/.env
 overlay/config.json
 
 # Workspace files written while the overlay runs

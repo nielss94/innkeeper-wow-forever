@@ -11,10 +11,9 @@
 3. Open the settings with the gear button and switch on the modules you want:
    - **AI**: Claude consoles over the game. Needs [Claude Code](https://claude.com/claude-code) installed and logged in.
    - **Discord**: posts level-ups, deaths and rare loot. Choose your WoW Forever folder (the one named `_forever_`),
-     check the webhook address of each event (use the same one three times for a single channel), and press
+     enter the webhook address of each event (use the same one three times for a single channel), and press
      "Install the addon".
 4. Restart WoW after installing the addon, then type `/innkeeper test` in game to post a test screenshot.
 
-The webhook addresses are filled in with Innkeeper's shared Discord channels: replace them to post to your own server,
-or clear one to stop posting that event. Keep your own webhook addresses private: anyone who has one can post in your
+An event without a webhook address is not posted. Keep webhook addresses private: anyone who has one can post in your
 channel. Uninstalling Innkeeper keeps your settings.

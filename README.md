@@ -45,6 +45,9 @@ npm start
 Values that have no setting in the app yet, such as a fallback game folder, go in `overlay/config.json`, which git
 ignores. `overlay/main.js` lists the keys.
 
+The default Discord webhook addresses are secrets. Copy `overlay/.env.example` to `overlay/.env`, which git ignores, and
+fill them in, or set the same names as environment variables. An address entered in the settings window wins.
+
 ## Build and release
 
 - `cd overlay && npm run package && npm run installer` builds the app and installer(s) for the current OS (`.exe` on
@@ -63,4 +66,4 @@ The repository holds these parts:
 | `doc/` | The player install guide, the release guide and the notes of each release. |
 
 Everything stays on the player's PC, except what a Claude session sends to Anthropic and what the Discord module
-posts to the webhook addresses in its settings (by default Innkeeper's shared Discord channels).
+posts to the webhook addresses in its settings.

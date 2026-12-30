@@ -4,9 +4,16 @@ const path = require('path');
 const fs = require('fs');
 const os = require('os');
 const pty = require('@lydell/node-pty');
+// The default Discord webhook addresses, when run from source. Loaded before saved-state.js reads them; a variable
+// that is set already wins. The built app carries no .env.
+try {
+  process.loadEnvFile(path.join(__dirname, '.env'));
+} catch (err) {
+  if (err.code !== 'ENOENT') console.error(`overlay/.env could not be read: ${err.message}`);
+}
 const { startAddonBridge } = require('./addon-bridge');
 const { addonState, installAddon: installAddonFiles, updateStaleAddon, isGameFolder, isFolder } = require('./addon-files');
-const { normalise, resolveModules, savedOr, resolveClaudeArgs, projectName } = require('./saved-state');
+const { CHANNEL_ENV, normalise, ownChannels, resolveModules, savedOr, resolveClaudeArgs, projectName } = require('./saved-state');
 const { hookSettings, parseSignal } = require('./finish-signals');
 const { startDiscordShare, isWebhookUrl } = require('./discord-share');
 const { decodeStrip, discordMessage, shouldPost, webhookFor } = require('./event-strip');
@@ -70,7 +77,6 @@ const startState = normalise(readJson(stateFile()));
 const wowDir = savedOr(startState.wowDir, config.wowDir);
 const modules = resolveModules(startState.modules, {
   ai: !!findOnPath(config.claudeCommand),
-  // The addresses have defaults, so the game folder is what tells a player who set Discord sharing up.
   discord: isGameFolder(wowDir) && Object.values(startState.discordChannels).some(isWebhookUrl),
 });
 
@@ -224,6 +230,8 @@ function ptyEnv() {
       delete env[key];
     }
   }
+  // The webhook addresses are secrets: a console, and the Claude session in it, must not see them.
+  for (const name of Object.values(CHANNEL_ENV)) delete env[name];
   enrichPosixEnv(env);
   env.TERM = 'xterm-256color';
   env.COLORTERM = 'truecolor';
@@ -499,7 +507,7 @@ if (!SMOKE && !app.requestSingleInstanceLock()) {
         const saved = normalise(state);
         discordShare = saved.discordShare;
         discordChannels = saved.discordChannels;
-        fs.writeFileSync(`${stateFile()}.tmp`, JSON.stringify(saved, null, 2));
+        fs.writeFileSync(`${stateFile()}.tmp`, JSON.stringify({ ...saved, discordChannels: ownChannels(saved.discordChannels) }, null, 2));
         fs.renameSync(`${stateFile()}.tmp`, stateFile());
       } catch {}
     });
